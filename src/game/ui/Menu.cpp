@@ -13,7 +13,9 @@
 #include "game/Util.h"
 #include "progression/game/Service.h"
 #include <SKSEMenuFramework.h>
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <mutex>
@@ -154,10 +156,59 @@ void DrawSettings()
                Tr("Click to have AI use self-targeting damage spells like Firestorm (follower only)"),
                Tr("Click to have AI not use self-targeting damage spells like Firestorm (follower only)")))
         settings.selfDamageSpells = !settings.selfDamageSpells;
+    // A give rule's potion handed to someone further than a hand's reach:
+    // the follower walks over, staying in the fight (game/Approach.h).
+    if (toggle("giveApproach", settings.giveApproach, Tr("Walk over to give potions"),
+               Tr("Click to have followers walk over to give a potion to someone further away (follower only)"),
+               Tr("Click to have followers give potions only when already close (follower only)")))
+        settings.giveApproach = !settings.giveApproach;
+    // How far and how long they walk, and how soon they give it up
+    // (core/Approach.h, ApproachStyle); greyed with the walk off.
+    {
+        const auto slider = [](const char *id, float &value, float lo, float hi, const char *format, const char *label,
+                               const char *hover) {
+            Im::SetNextItemWidth(Im::GetFontSize() * 10.0f);
+            const bool moved = Im::SliderFloat(id, &value, lo, hi, format, Im::ImGuiSliderFlags_AlwaysClamp);
+            if (Im::IsItemHovered(0))
+                Im::SetTooltip("%s", hover);
+            Im::SameLine(0.0f, kCellPadX);
+            Im::AlignTextToFramePadding();
+            Im::Text("%s", label);
+            return moved;
+        };
+        // Metres on the page, game units underneath: 70 units to the metre.
+        constexpr float kUnitsPerMetre = 70.0f;
+        Im::BeginDisabled(!settings.giveApproach);
+        ft::ApproachStyle &style = settings.approach;
+        float metres = style.reach / kUnitsPerMetre;
+        if (slider("##giveApproachReach", metres, ft::ApproachStyle::kReachMin / kUnitsPerMetre,
+                   ft::ApproachStyle::kReachMax / kUnitsPerMetre, "%.0f m", Tr("Furthest walk to give"),
+                   Tr("A follower walks to someone no further away than this to give them a potion")))
+            style.reach = metres * kUnitsPerMetre;
+        float seconds = static_cast<float>(style.maxSeconds);
+        if (slider("##giveApproachMaxSeconds", seconds, static_cast<float>(ft::ApproachStyle::kMaxSecondsMin),
+                   static_cast<float>(ft::ApproachStyle::kMaxSecondsMax), "%.0f s", Tr("Longest walk to give"),
+                   Tr("A walk is given longer the further it is, up to this; then the follower gives up")))
+            style.maxSeconds = seconds;
+        float rest = static_cast<float>(style.restSeconds);
+        if (slider("##giveApproachRestSeconds", rest, static_cast<float>(ft::ApproachStyle::kRestMin),
+                   static_cast<float>(ft::ApproachStyle::kRestMax), "%.0f s", Tr("Pause after a failed walk"),
+                   Tr("After a walk that got stuck or took too long, the follower fights this long before "
+                      "walking to give again")))
+            style.restSeconds = rest;
+        float tries = static_cast<float>(style.tries);
+        if (slider("##giveApproachTries", tries, static_cast<float>(ft::ApproachStyle::kTriesMin),
+                   static_cast<float>(ft::ApproachStyle::kTriesMax), "%.0f", Tr("Failed walks before giving up"),
+                   Tr("After this many failed walks in a row to the same person, the follower gives them "
+                      "potions only by hand for 20 seconds")))
+            style.tries = static_cast<int>(std::lround(tries));
+        Im::EndDisabled();
+    }
     if (settings.requireDualWieldStyle != was.requireDualWieldStyle ||
         settings.requireDualCastPerks != was.requireDualCastPerks ||
         settings.requirePowerBashPerk != was.requirePowerBashPerk || settings.variedAiChoices != was.variedAiChoices ||
-        settings.selfDamageSpells != was.selfDamageSpells || settings.manageCombatStyle != was.manageCombatStyle)
+        settings.selfDamageSpells != was.selfDamageSpells || settings.manageCombatStyle != was.manageCombatStyle ||
+        settings.giveApproach != was.giveApproach || !(settings.approach == was.approach))
         SetSettings(settings);
 
     // Progression's switch, kept with the save. Off, every follower is as

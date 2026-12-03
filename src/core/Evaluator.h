@@ -43,6 +43,7 @@ enum class Verdict : std::uint8_t
     Casting,          // a cast rule, while the follower is mid-cast on a spell of their own: it waits
     Recovering,       // a shout rule, while the voice is still recovering from the last shout: it waits
     PowerUsed,        // a greater power used today: once a day, until the day turns
+    Taken,            // a give to one of the party another giver is seeing to (core/Approach.h)
     InvalidCondition, // this subject/predicate pair is not answerable at all
     Queued,           // an edge rule whose list waits behind another's on the same edge
     NotReached,       // an earlier rule already fired

@@ -199,7 +199,7 @@ bool TargetAvailable(const ft::Rule &rule, const FollowerView &view)
 // through the fight it is written for. The words are the panel's where a
 // player would read them most; the rest are the verdict's own,
 // capitalised.
-std::string UnavailableText(ft::Verdict verdict, ft::ActionKind kind)
+std::string UnavailableText(ft::Verdict verdict, ft::ActionKind kind, bool givingPotion)
 {
     switch (verdict)
     {
@@ -216,7 +216,9 @@ std::string UnavailableText(ft::Verdict verdict, ft::ActionKind kind)
     case ft::Verdict::Casting:
         return Tr("Already casting a spell");
     case ft::Verdict::Busy:
-        return Tr("A cast from another rule is still in progress");
+        // Busy is anything of ours in flight; a potion on its way is the one
+        // that lasts long enough to be read.
+        return givingPotion ? Tr("Handing a potion over") : Tr("A cast from another rule is still in progress");
     case ft::Verdict::CannotDualCast:
         return Tr("Cannot dual cast that spell");
     case ft::Verdict::AboveSkill:
@@ -952,7 +954,7 @@ Greyed WhyGreyed(const ft::Rule &rule, const FollowerView &view, std::size_t rul
     std::string first;
     for (std::size_t a = 0; a < rule.actions.size(); ++a)
     {
-        const std::string why = UnavailableText(VerdictAt(view, ruleIndex, a), rule.actions[a].kind);
+        const std::string why = UnavailableText(VerdictAt(view, ruleIndex, a), rule.actions[a].kind, view.givingPotion);
         if (why.empty())
             return {};
         if (first.empty())
@@ -1095,7 +1097,7 @@ bool ActionMenu(const char *id, ft::Action &act, const FollowerView &view, ft::M
     // The colour is pushed round the cell alone, so the menu it opens reads
     // as usual; `setAside` greys it with the rest of a row set aside for
     // its condition.
-    const std::string now = UnavailableText(verdict, act.kind);
+    const std::string now = UnavailableText(verdict, act.kind, view.givingPotion);
     const std::string reason = !TargetAvailable(rule, view)  ? kFollowerAway
                                : !ActionAvailable(act, view) ? kNotAvailable
                                                              : now;

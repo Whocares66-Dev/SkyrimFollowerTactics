@@ -332,3 +332,112 @@ TEST_CASE("the editor reads a give rule as had when a bottle carries the effect"
     a.effect = "Resist Fire";
     REQUIRE_FALSE(ActionHad(a, has));
 }
+
+TEST_CASE("further than a hand's reach, a give fires when the giver may walk over", "[give][approach]")
+{
+    RuleSet rs;
+    rs.rules.push_back(GivePlayerBelow(0.5f));
+
+    SECTION("no approach to be had: it waits, as it always did")
+    {
+        Snapshot s = Hurt(30.0f, 800.0f);
+        REQUIRE(s.approachReach == 0.0f);
+        EvalContext ctx;
+        Trace trace;
+        REQUIRE_FALSE(Evaluate(rs, s, ctx, &trace).Fired());
+        REQUIRE(trace.at(0) == Verdict::OutOfReach);
+    }
+
+    SECTION("within the approach reach: it fires at them, with the bottle chosen")
+    {
+        Snapshot s = Hurt(30.0f, 800.0f);
+        s.approachReach = Snapshot::kDefaultApproachReach;
+        EvalContext ctx;
+        const auto d = Evaluate(rs, s, ctx);
+        REQUIRE(d.Fired());
+        REQUIRE(d.targetId() == kPlayerFormID);
+        REQUIRE(d.actionForm() == 0x102);
+    }
+
+    SECTION("beyond the approach reach: too far all the same")
+    {
+        Snapshot s = Hurt(30.0f, Snapshot::kDefaultApproachReach + 1.0f);
+        s.approachReach = Snapshot::kDefaultApproachReach;
+        EvalContext ctx;
+        Trace trace;
+        REQUIRE_FALSE(Evaluate(rs, s, ctx, &trace).Fired());
+        REQUIRE(trace.at(0) == Verdict::OutOfReach);
+    }
+
+    SECTION("an approach reach shorter than the give reach changes nothing")
+    {
+        Snapshot s = Hurt(30.0f, 200.0f);
+        s.approachReach = 100.0f;
+        EvalContext ctx;
+        REQUIRE(Evaluate(rs, s, ctx).Fired());
+    }
+    SECTION("given up walking to them: only by hand, for a while")
+    {
+        Snapshot s = Hurt(30.0f, 800.0f);
+        s.approachReach = Snapshot::kDefaultApproachReach;
+        Player(s).noWalk = true;
+        EvalContext ctx;
+        Trace trace;
+        REQUIRE_FALSE(Evaluate(rs, s, ctx, &trace).Fired());
+        REQUIRE(trace.at(0) == Verdict::OutOfReach);
+        Player(s).distance = 200.0f;
+        REQUIRE(Evaluate(rs, s, ctx).Fired());
+    }
+}
+
+TEST_CASE("a give to someone another giver is seeing to is left to them", "[give]")
+{
+    RuleSet rs;
+    rs.rules.push_back(GivePlayerBelow(0.5f));
+    constexpr ActorId kJenassa = 0xE1BA9;
+
+    SECTION("another walking to them, not much further: taken, and the next rule is tried")
+    {
+        Snapshot s = Hurt(30.0f, 700.0f);
+        s.approachReach = Snapshot::kDefaultApproachReach;
+        Player(s).giving = {kJenassa, 800.0f, false};
+        EvalContext ctx;
+        Trace trace;
+        REQUIRE_FALSE(Evaluate(rs, s, ctx, &trace).Fired());
+        REQUIRE(trace.at(0) == Verdict::Taken);
+        REQUIRE(std::string(Explain(Verdict::Taken, ActionKind::GiveStrongest)) == "someone else is seeing to them");
+    }
+
+    SECTION("a good deal nearer: this follower takes it over")
+    {
+        Snapshot s = Hurt(30.0f, 300.0f);
+        s.approachReach = Snapshot::kDefaultApproachReach;
+        Player(s).giving = {kJenassa, 900.0f, false};
+        EvalContext ctx;
+        REQUIRE(Evaluate(rs, s, ctx).Fired());
+    }
+
+    SECTION("one just given: no second bottle, even at arm's length")
+    {
+        Snapshot s = Hurt(30.0f, 100.0f);
+        Player(s).giving = {kJenassa, 0.0f, true};
+        EvalContext ctx;
+        Trace trace;
+        REQUIRE_FALSE(Evaluate(rs, s, ctx, &trace).Fired());
+        REQUIRE(trace.at(0) == Verdict::Taken);
+    }
+
+    SECTION("a rule beneath still gets its turn")
+    {
+        RuleSet two = rs;
+        two.rules.push_back(HealBelow(1.01f, "drink")); // always true: the follower drinks
+        Snapshot s = Hurt(30.0f, 100.0f);
+        s.health = {50.0f, 100.0f};
+        Player(s).giving = {kJenassa, 0.0f, true};
+        EvalContext ctx;
+        const auto d = Evaluate(two, s, ctx);
+        REQUIRE(d.Fired());
+        REQUIRE(d.ruleIndex == 1);
+        REQUIRE(d.action() == ActionKind::DrinkStrongest);
+    }
+}

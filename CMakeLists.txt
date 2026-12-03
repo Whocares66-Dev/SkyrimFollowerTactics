@@ -145,6 +145,7 @@ include(Quality)
 add_library(
     ft_core
     STATIC
+    src/core/Approach.cpp
     src/core/Archive.cpp
     src/core/AttackScore.cpp
     src/core/BagView.cpp
@@ -315,7 +316,9 @@ if(FT_BUILD_PLUGIN)
             src/game/Hits.cpp
             src/game/I18n.cpp
             src/game/Actions.cpp
+            src/game/Approach.cpp
             src/game/Blows.cpp
+            src/game/CombatArea.cpp
             src/game/Graph.cpp
             src/game/PlayerCast.cpp
             src/game/Tactics.cpp

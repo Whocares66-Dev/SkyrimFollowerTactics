@@ -34,7 +34,8 @@ enum class ActionResult : std::uint8_t
     MissingItem,    // the potion or spell vanished between snapshot and dispatch
     NoEquipManager, // the game singleton was unavailable
     Busy,           // a cast or a blow of theirs already in flight at dispatch
-    NoTarget        // a targeted spell with no enemy engaged
+    NoTarget,       // a targeted spell with no enemy engaged; a potion with no one to give it to
+    CannotReach     // a give too far to hand over, and the giver could not be drawn to them (game/CombatArea.h)
 };
 
 // Why the game refused a cast, in its own words. Kept separate from
@@ -43,6 +44,11 @@ enum class ActionResult : std::uint8_t
 [[nodiscard]] const char *CannotCastText(std::uint32_t reason) noexcept;
 
 [[nodiscard]] const char *ToString(ActionResult r) noexcept;
+
+// Hand a potion to another of the party, now: one bottle out of the giver's
+// bag, its effects applied to the one given to (game/Actions.cpp, where the
+// why is). The Give route within reach, and a walk's end (game/Approach.h).
+[[nodiscard]] ActionResult HandOver(RE::Actor *giver, std::uint32_t potionForm, std::uint32_t targetId);
 
 // One action of a decision. A decision's steps are executed in order, each
 // through here. `target` is the step's: whom the rule aimed the action at.

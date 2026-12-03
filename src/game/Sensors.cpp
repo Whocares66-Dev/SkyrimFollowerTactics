@@ -8,8 +8,10 @@
 #include "core/Reach.h"
 #include "core/Spells.h"
 #include "core/Vocabulary.h"
+#include "game/Approach.h"
 #include "game/Bag.h"
 #include "game/Blows.h"
+#include "game/CombatArea.h"
 #include "game/CustomSkillsFramework.h"
 #include "game/Effects.h"
 #include "game/Hits.h"
@@ -358,11 +360,23 @@ ft::Snapshot BuildSnapshot(RE::Actor *actor, double now, const std::vector<std::
             // in force, as the follower's own is read below. One more walk
             // of an effect list per ally; enemies are never given anything.
             s.allies.back().alchemy = RunningEffects(other);
+            // Who else is seeing to them with a potion, and whether this
+            // follower has given up walking to them (game/Approach.h).
+            const double clock = TacticsSeconds();
+            s.allies.back().giving = GiveClaimOn(id, clock);
+            s.allies.back().noWalk = WalkGivenUp(actor, id, clock);
         }
     for (const ft::ActorId id : party.enemies)
         if (auto *other = actorOf(id))
             s.enemies.push_back(viewOf(other));
     s.corpses = party.corpses;
+    // How far a follower will walk to hand a potion over (core/Approach.h):
+    // in a fight, with the setting on and combat areas to draw them with.
+    // The player gives nothing (core/Routes.h). Not for a moment after a
+    // walk given up as stuck or too slow (game/Approach.h).
+    if (!actor->IsPlayerRef() && s.inCombat && CurrentSettings().giveApproach && CombatAreasAvailable() &&
+        !ApproachResting(actor, TacticsSeconds()))
+        s.approachReach = CurrentSettings().approach.reach;
 
     lap(Step::Party);
     for (const bool left : {false, true})

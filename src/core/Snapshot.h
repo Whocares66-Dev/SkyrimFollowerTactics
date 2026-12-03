@@ -9,6 +9,7 @@
 // src/game/ builds one of these per follower per tick. Everything in
 // src/core/ consumes it and nothing else.
 
+#include "Approach.h"
 #include "Kinds.h"
 #include "Loadout.h"
 #include "Rule.h"
@@ -221,6 +222,12 @@ struct ActorView
     // already up on the player is not handed a second time. Read for the
     // allies only; an enemy is never given anything.
     std::vector<RunningEffect> alchemy;
+    // Another of the party seeing to them with a potion: walking over, or
+    // having just handed one (core/Approach.h). Read for the allies only.
+    GiveClaim giving{};
+    // This follower has given up walking to them for a while, after walks
+    // that failed (game/Approach.cpp): a give reaches them only by hand.
+    bool noWalk{false};
 };
 
 // A corpse nearby: dead, not already raised or summoned, loaded. Its level
@@ -881,6 +888,14 @@ struct Snapshot
     // (Verdict::OutOfReach) and the rules beneath it are tried.
     float giveReach{kDefaultGiveReach};
     static constexpr float kDefaultGiveReach = 256.0f;
+    // How far the follower will walk to hand one over: further than the
+    // give reach and no further than this, the rule fires all the same and
+    // the game draws the giver to them first (core/Approach.h). Zero where
+    // they cannot be drawn -- out of a fight, the player, the setting off,
+    // or the engine's layout not what was read (game/CombatArea.h) -- and
+    // then a give further than a hand's reach waits, as it always did.
+    float approachReach{0.0f};
+    static constexpr float kDefaultApproachReach = 1536.0f;
     SpellState spells;
 
     // What they could hold or wear, as the pin book describes it -- weapons,

@@ -60,6 +60,7 @@ Each is found or checked at load against vanilla records, and what does not read
 | What | Found by | Off when it fails |
 |---|---|---|
 | A package's Spell, Target and CastTime inputs (`BGSPackageDataTargetSelector` and the float data) | `Calibrate`, `src/game/Packages.cpp` | every cast, shout and power rule |
+| `CombatAreaReference` (0x60: controller +10, owner +18, priority +28, enabled +2D, centre +30, space +40, radius +48, followed handle +50), as its 1.5.97 constructor (43261) builds one -- the layout Fight With Me (fatalCMD) worked out and keeps companions in a healer's circle with -- and the engine's count of live combat objects, which an area made by hand must keep, found from the `lock dec` in `CombatAreaReference`'s and `CombatAreaStandard`'s destructors (the two must agree). The vtables are CommonLib's. Not yet read on 1.6.1170 ourselves | `CombatAreasAvailable` and `LayoutConfirmed`, `src/game/CombatArea.cpp`: the controller's own default area must have its controller at +10 and a small priority at +28 | walking over to give a potion: a give further than a hand's reach waits, as before (`dev/ACTIONS.md` 8) |
 
 ## Engine behaviour read from 1.6.1170's code
 

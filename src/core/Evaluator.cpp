@@ -870,18 +870,24 @@ Verdict BlowAvailability(const Action &a, const Snapshot &snap, ActorId target)
     return Verdict::Fired;
 }
 
-// A potion goes to one of the party who is there and within reach: the
-// player or another follower, alive and loaded (the allies are only that),
-// and not the follower themself. Further than the reach and it waits; the
-// follower is not sent to them (yet), so the rule falls through to the
-// next.
+// A potion goes to one of the party who is there: the player or another
+// follower, alive and loaded (the allies are only that), and not the
+// follower themself. Within a hand's reach it is handed over at once;
+// further, and within the approach reach, the rule fires too and the game
+// walks the giver to them first (core/Approach.h); beyond that, or with no
+// approach to be had, it waits and the rules beneath it are tried.
 Verdict GiveAvailability(const Snapshot &snap, ActorId target)
 {
     const ActorView *ally = target != 0 && target != snap.self ? snap.Ally(target) : nullptr;
     if (!ally)
         return Verdict::NoTarget;
-    if (ally->distance > snap.giveReach)
+    const float reach = ally->noWalk ? snap.giveReach : (std::max)(snap.giveReach, snap.approachReach);
+    if (ally->distance > reach)
         return Verdict::OutOfReach;
+    // Another of the party is on their way with one, or has just given one:
+    // left to them, unless this follower is a good deal nearer.
+    if (YieldsTo(ally->giving, snap.self, ally->distance, snap.giveReach))
+        return Verdict::Taken;
     return Verdict::Fired;
 }
 
@@ -1437,6 +1443,8 @@ const char *ToString(Verdict v) noexcept
         return N_("shout on cooldown, waiting");
     case Verdict::PowerUsed:
         return N_("power already used today");
+    case Verdict::Taken:
+        return N_("someone else is seeing to them");
     case Verdict::InvalidCondition:
         return N_("invalid condition");
     case Verdict::Queued:
@@ -1499,6 +1507,8 @@ const char *WireName(Verdict v) noexcept
         return "recovering";
     case Verdict::PowerUsed:
         return "power-used";
+    case Verdict::Taken:
+        return "taken";
     case Verdict::InvalidCondition:
         return "invalid-condition";
     case Verdict::Queued:
