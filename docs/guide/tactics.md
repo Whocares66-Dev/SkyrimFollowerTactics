@@ -141,6 +141,8 @@ For potions, food, and ingredients, `Strongest` and `Weakest` choose by effect. 
 
 ![Action any buff]({{ "/assets/img/panel/action_any_buff.png" | relative_url }}){: .screenshot loading="lazy"}
 
+`Give potion` hands one of the character's own potions to the player, the matched ally, or a named follower, chosen the same ways as drinking: `Strongest` or `Weakest` by effect, or a potion by name. The recipient takes it at once; the drinking animation and equip are skipped, so animated-potion mods do not interrupt the player mid-fight. The recipient must be close, within 256 units (about 3.5 m); when they are further away, the rule waits and the next rule is tried. A lasting potion is not given to someone who already has that effect at least as strong. For example, `IF Player: Health < 40% THEN Player: Give potion → Strongest → Restore Health`, or `IF Ally: Status → Bleeding out THEN Ally: Give potion → Weakest → Restore Health`.
+
 The `Charge` action for enchanted weapons has two policies. `Strongest` picks the largest gem that doesn't overfill the weapon, or the smallest carried if every gem would. `Weakest` picks the smallest gem carried, even if it overfills.
 
 ![Action charge soul gem]({{ "/assets/img/panel/action_charge_soul_gem.png" | relative_url }}){: .screenshot loading="lazy"}

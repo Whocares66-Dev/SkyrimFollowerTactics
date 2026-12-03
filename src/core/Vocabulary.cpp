@@ -129,7 +129,7 @@ constexpr std::array<Entry<ActionTargetKind>, 7> kActionTargets{{
     {ActionTargetKind::Corpse, "corpse", N_("Corpse")},
 }};
 
-constexpr std::array<Entry<ActionKind>, 34> kActions{{
+constexpr std::array<Entry<ActionKind>, 37> kActions{{
     // The consumable slugs name the SELECTION POLICY, not just the item
     // type, because that is part of the behaviour a profile is asking for:
     // "drink-weakest" -- don't burn a strong potion on a scratch -- beside
@@ -168,6 +168,9 @@ constexpr std::array<Entry<ActionKind>, 34> kActions{{
     {ActionKind::Shout, "shout", N_("Shout")},
     {ActionKind::UseStaff, "use-staff", N_("Staff")},
     {ActionKind::UseScroll, "use-scroll", N_("Scroll")},
+    {ActionKind::GiveStrongest, "give-strongest", N_("Give strongest potion")},
+    {ActionKind::GiveWeakest, "give-weakest", N_("Give weakest potion")},
+    {ActionKind::GivePotion, "give-potion", N_("Give potion")},
 }};
 
 // The hand an equip rule names. Both is one value, not two flags, on the
@@ -684,6 +687,10 @@ std::string_view Describe(ActionKind v) noexcept
         return Tr("Any potion carried that applies a buff.");
     case ActionKind::EatAnyFood:
         return Tr("Any food carried that applies a buff.");
+    case ActionKind::GiveStrongest:
+    case ActionKind::GiveWeakest:
+    case ActionKind::GivePotion:
+        return Tr("Handed over when close enough; the one given to takes it at once.");
     case ActionKind::EquipWeapon:
     case ActionKind::EquipSpell:
     case ActionKind::EquipArrows:

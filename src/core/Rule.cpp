@@ -13,7 +13,7 @@ double MinimumCooldown(ActionKind action) noexcept
     // potion's number until one of their own is measured; they go through
     // the same equip call, as a poison and a gem go through the engine's
     // own routines.
-    if (IsConsume(action) || IsApply(action) || IsCharge(action))
+    if (IsConsume(action) || IsApply(action) || IsCharge(action) || IsGive(action))
         return 3.0;
     // The casts. Measured: the AI picks the package up on the same tick,
     // and a heal lands 0.9-2.2 s later. Two seconds lets the next
@@ -84,12 +84,19 @@ bool IsConsume(ActionKind action) noexcept
     }
 }
 
+bool IsGive(ActionKind action) noexcept
+{
+    return action == ActionKind::GiveStrongest || action == ActionKind::GiveWeakest || action == ActionKind::GivePotion;
+}
+
 bool IsPolicy(ActionKind action) noexcept
 {
     switch (action)
     {
     case ActionKind::DrinkStrongest:
     case ActionKind::DrinkWeakest:
+    case ActionKind::GiveStrongest:
+    case ActionKind::GiveWeakest:
     case ActionKind::EatStrongestFood:
     case ActionKind::EatWeakestFood:
     case ActionKind::EatStrongestIngredient:
@@ -104,8 +111,9 @@ bool IsPolicy(ActionKind action) noexcept
 
 bool IsStrongest(ActionKind action) noexcept
 {
-    return action == ActionKind::DrinkStrongest || action == ActionKind::EatStrongestFood ||
-           action == ActionKind::EatStrongestIngredient || action == ActionKind::ApplyStrongest;
+    return action == ActionKind::DrinkStrongest || action == ActionKind::GiveStrongest ||
+           action == ActionKind::EatStrongestFood || action == ActionKind::EatStrongestIngredient ||
+           action == ActionKind::ApplyStrongest;
 }
 
 bool IsAny(ActionKind action) noexcept
@@ -167,6 +175,7 @@ bool NamesConsumable(ActionKind action) noexcept
     switch (action)
     {
     case ActionKind::DrinkPotion:
+    case ActionKind::GivePotion:
     case ActionKind::EatFood:
     case ActionKind::EatIngredient:
     case ActionKind::ApplyPoison:
@@ -257,6 +266,13 @@ bool IsActionValidFor(ActionTargetKind target, ActionKind action) noexcept
     case ActionKind::Bash:
     case ActionKind::PowerBash:
         return target == ActionTargetKind::Enemy || target == ActionTargetKind::Attacker;
+    case ActionKind::GiveStrongest:
+    case ActionKind::GiveWeakest:
+    case ActionKind::GivePotion:
+        // Handed to one of the party: never to oneself, which is Drink, and
+        // never to an enemy or whoever last struck.
+        return target == ActionTargetKind::Player || target == ActionTargetKind::Ally ||
+               target == ActionTargetKind::Follower;
     default:
         // Potions, pins, and what the follower does with their own feet.
         return target == ActionTargetKind::Self;

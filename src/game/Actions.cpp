@@ -85,6 +85,68 @@ ActionResult Consume(RE::Actor *actor, RE::TESBoundObject *item)
     return ActionResult::Performed;
 }
 
+// Hand a potion to another of the party: one bottle out of the giver's bag,
+// its effects applied to the one given to on the spot. Not drunk through
+// the equip call Consume uses, deliberately: potion-animation mods
+// (Ultimate Animated Potions NG and its kin) hook a call inside
+// ActorEquipManager::EquipObject, and on that path the player would be
+// stopped mid-fight to play a drinking animation, the dose would land at the
+// animation's event rather than now, and with their spam guard on a second
+// bottle would be refused without a word. Cast instead, from the recipient's
+// own instant caster at themself, the giver blamed: the effects are the
+// bottle's own magnitudes -- what was brewed into it, so the brewer's
+// alchemy perks are in it -- and they run as alchemy (their spell is the
+// potion), so the next give and the next drink see them in force.
+//
+// Not counted as a potion drunk by the game's statistics, and nothing that
+// listens for the equip hears it: the one given to never drank it.
+ActionResult Give(RE::Actor *giver, RE::AlchemyItem *potion, ft::ActorId targetId)
+{
+    if (!potion || potion->IsPoison() || potion->IsFood())
+        return ActionResult::MissingItem;
+    auto *target = targetId ? RE::TESForm::LookupByID<RE::Actor>(targetId) : nullptr;
+    if (!target || target == giver || target->IsDead())
+        return ActionResult::NoTarget;
+    // The snapshot said so a moment ago; the bag is asked again here so a
+    // bottle drunk or dropped since is not given for free.
+    if (CarriedOf(giver, potion).count <= 0)
+        return ActionResult::MissingItem;
+    auto *caster = target->GetMagicCaster(RE::MagicSystem::CastingSource::kInstant);
+    if (!caster)
+        return ActionResult::NoTarget;
+
+    giver->RemoveItem(potion, 1, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
+    caster->CastSpellImmediate(potion, /*noHitEffectArt*/ false, target, /*effectiveness*/ 1.0f,
+                               /*hostileEffectivenessOnly*/ false, /*magnitudeOverride*/ 0.0f, giver);
+
+    // The bottle's own sound, where the one given to stands; the generic one
+    // as a UI sound for the player when the record has none.
+    bool played = false;
+    if (auto *sound = potion->data.consumptionSound)
+    {
+        if (auto *audio = RE::BSAudioManager::GetSingleton())
+        {
+            RE::BSSoundHandle handle;
+            if (audio->GetSoundHandle(handle, sound))
+            {
+                if (auto *body = target->GetCurrent3D())
+                    handle.SetObjectToFollow(body);
+                played = handle.Play();
+            }
+        }
+    }
+    if (!played && target->IsPlayerRef())
+        RE::PlaySound("ITMPotionUse");
+
+    log::actions.event(log::Level::Info, "potion.given", giver,
+                       {{"potionFormId", log::Id(potion->GetFormID())},
+                        {"potionName", log::NameOf(potion)},
+                        {"toFormId", log::Id(target->GetFormID())},
+                        {"toName", log::NameOf(target)}},
+                       "{} gave {} to {}", Describe(giver), log::NameOf(potion), Describe(target));
+    return ActionResult::Performed;
+}
+
 // How many hits the dose is worth. The engine's own count: the inventory
 // menu's routine starts at one and puts it through the Mod Poison Dose
 // Count entry point, which is where Concentrated Poison keeps its "Set 2"
@@ -596,6 +658,8 @@ ActionResult Execute(const ft::Action &action, ft::ActorId target, RE::Actor *ac
         return ActionResult::NoSuchAction;
     case ft::Route::Consume:
         return Consume(actor, Consumable(action.form));
+    case ft::Route::Give:
+        return Give(actor, RE::TESForm::LookupByID<RE::AlchemyItem>(action.form), target);
     case ft::Route::ApplyPoison: {
         auto *poison = RE::TESForm::LookupByID<RE::AlchemyItem>(action.form);
         return ApplyPoison(actor, poison && poison->IsPoison() ? poison : nullptr);

@@ -332,6 +332,20 @@ enum class ActionKind : std::uint8_t
     // by actionForm; carried scrolls are in the snapshot's known list, as
     // spells are, since knowing and carrying are the one question here.
     UseScroll,
+    // Give: a potion out of the bag to someone else of the party -- the
+    // player, the ally the condition matched, a named follower -- who takes
+    // it at once. The strongest or weakest carried with Action::effect, as
+    // the drink policies choose, or one named by actionForm. Its effects
+    // are applied to the one it is given to rather than drunk through the
+    // equip call, so a potion-animation mod's hook on that call is not
+    // reached: the player is not stopped mid-fight to drink, and the dose
+    // lands now. What the bottle does is what was brewed into it, so the
+    // brewer's alchemy perks are in it already. Only within reach
+    // (Snapshot::giveReach): the follower hands it over, nothing is thrown.
+    // Never at oneself -- that is Drink -- nor at an enemy.
+    GiveStrongest,
+    GiveWeakest,
+    GivePotion, // one specific potion, named by actionForm
     // No "stop fighting", "flee" or "hold position": the combat AI decides
     // whether it respects a pushed package, and a rule that may or may not
     // be obeyed is worse than none (removed 2026-09-04).
@@ -342,6 +356,11 @@ enum class ActionKind : std::uint8_t
 // The consume actions, named or by policy; and the kind a named one names
 // (Potion for the drink policies, which are potions too).
 [[nodiscard]] bool IsConsume(ActionKind action) noexcept;
+// The give actions: a potion handed to someone else of the party. Not a
+// consume -- the bag is the follower's, the effects are another's -- so
+// every question a consume asks of the follower is asked of the one given
+// to instead (Evaluator.cpp). Potions only.
+[[nodiscard]] bool IsGive(ActionKind action) noexcept;
 // The eight that choose by an effect: the strongest or weakest potion,
 // food, ingredient or poison carried with Action::effect.
 [[nodiscard]] bool IsPolicy(ActionKind action) noexcept;

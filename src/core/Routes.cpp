@@ -26,6 +26,13 @@ Route RouteOf(ActionKind kind, Performer performer) noexcept
     case ActionKind::EatWeakestIngredient:
     case ActionKind::EatIngredient:
         return Route::Consume;
+    case ActionKind::GiveStrongest:
+    case ActionKind::GiveWeakest:
+    case ActionKind::GivePotion:
+        // A follower's: one of the party looking after another. The player
+        // drinks their own and packs the followers' bags; handing a bottle
+        // to a follower is no rule they would write.
+        return player ? Route::None : Route::Give;
     case ActionKind::ApplyStrongest:
     case ActionKind::ApplyWeakest:
     case ActionKind::ApplyAny:

@@ -36,7 +36,8 @@ bool ActionHad(const Action &action, const Holdings &has)
     // form-of-zero line below, which reads "names nothing, so nothing to
     // miss" and is true only of an Unequip. A charge rule with no gem and
     // an Apply rule with no poison both read as available until 2026-09-17.
-    if ((IsConsume(action.kind) || IsApply(action.kind)) && (IsPolicy(action.kind) || IsAny(action.kind)))
+    if ((IsConsume(action.kind) || IsApply(action.kind) || IsGive(action.kind)) &&
+        (IsPolicy(action.kind) || IsAny(action.kind)))
     {
         // A rule that names an effect is had when a bottle carries it; one
         // that names none -- an "any" -- when a bottle is worth rolling at

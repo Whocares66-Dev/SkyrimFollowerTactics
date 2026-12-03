@@ -8,6 +8,10 @@ has_toc: false
 
 # Changelog
 
+## Unreleased
+
+- **Give potion:** a follower hands one of their own potions to the player, an ally or a named follower, chosen as a drink is. It takes effect at once, without the drinking animation, so animated-potion mods do not stop the player mid-fight.
+
 ## 0.5.2
 
 Changes since `v0.5.1`:

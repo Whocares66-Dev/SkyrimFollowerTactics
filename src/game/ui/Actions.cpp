@@ -773,6 +773,22 @@ bool ActionItems(ft::Rule &rule, ft::Action &act, ft::ActionTargetKind target, s
         }
     }
 
+    // What is handed over: a potion of one's own, to the one this heading
+    // names -- the player, a follower, the ally the condition matched --
+    // chosen as a drink is, by its effect or by name. Never under Self,
+    // which drinks; IsActionValidFor keeps it to the party.
+    if (valid(ft::ActionKind::GiveStrongest) && carried(ft::ConsumableKind::Potion))
+    {
+        if (!enter(1))
+            return true;
+        if (BeginCascade(Tr("Give potion")))
+        {
+            byEffect(ft::ConsumableKind::Potion, ft::ActionKind::GiveStrongest, ft::ActionKind::GiveWeakest,
+                     ft::ActionKind::GivePotion);
+            Im::EndMenu();
+        }
+    }
+
     // What is cast: the spells that suit this target -- a Self-delivery
     // spell (Fast Healing, Oakflesh) is cast on oneself and on no one
     // else; an aimed one (Heal Other, Firebolt) goes at someone else --
@@ -951,6 +967,15 @@ std::string ActionText(const ft::Action &act, const FollowerView &view)
 
     // A policy names its effect: "Strongest Health potion", "Weakest Resist
     // Fire potion", "Strongest Fear poison".
+    // A potion handed over says so, or it would read as one drunk.
+    if (ft::IsGive(act.kind) && ft::IsPolicy(act.kind))
+    {
+        const bool strongest = ft::IsStrongest(act.kind);
+        if (act.effect.empty())
+            return strongest ? Tr("Give strongest buff potion") : Tr("Give weakest buff potion");
+        const std::string_view effect = ft::EffectLabel(act.effect);
+        return strongest ? TrFormat("Give strongest {} potion", effect) : TrFormat("Give weakest {} potion", effect);
+    }
     if (ft::IsPolicy(act.kind))
     {
         const auto kind = ft::ConsumableOf(act.kind);
@@ -993,6 +1018,7 @@ std::string ActionText(const ft::Action &act, const FollowerView &view)
             return base + "...";
         const auto verb = [&](const std::string &name) {
             return act.kind == ft::ActionKind::DrinkPotion     ? TrFormat("Drink {}", name)
+                   : act.kind == ft::ActionKind::GivePotion    ? TrFormat("Give {}", name)
                    : act.kind == ft::ActionKind::ApplyPoison   ? TrFormat("Apply {}", name)
                    : act.kind == ft::ActionKind::ChargeSoulGem ? TrFormat("Charge with {}", name)
                                                                : TrFormat("Eat {}", name);

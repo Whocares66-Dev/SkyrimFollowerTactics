@@ -76,7 +76,9 @@ struct Binding
 // Charge policy the gem sized to the weapon in need -- 0 for none. The
 // Decision's step carries the resolved form, so the game side has only to
 // consume it.
-[[nodiscard]] std::uint32_t ChosenForm(const Action &a, const Snapshot &snap);
+// A potion to give is chosen against what runs on `target`, the one it
+// would be given to; everything else ignores it.
+[[nodiscard]] std::uint32_t ChosenForm(const Action &a, const Snapshot &snap, ActorId target = 0);
 
 struct EvalContext
 {

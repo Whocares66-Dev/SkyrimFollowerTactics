@@ -216,6 +216,11 @@ struct ActorView
     // test measures it (dev/ACTIONS.md 6): centre to centre, less both
     // bodies. What a blow's reach is held against.
     float reachDistance{0.0f};
+    // The alchemy in force on them, as PotionStock::running is for the
+    // follower: what a potion given to them is held against, so a Fortify
+    // already up on the player is not handed a second time. Read for the
+    // allies only; an enemy is never given anything.
+    std::vector<RunningEffect> alchemy;
 };
 
 // A corpse nearby: dead, not already raised or summoned, loaded. Its level
@@ -870,6 +875,12 @@ struct Snapshot
     }
 
     PotionStock potions;
+    // How close the one given a potion must be, in game units, centre to
+    // centre (ActorView::distance): about 3.5 m, a couple of strides. A potion is
+    // handed over, not thrown; further than this the give rule waits
+    // (Verdict::OutOfReach) and the rules beneath it are tried.
+    float giveReach{kDefaultGiveReach};
+    static constexpr float kDefaultGiveReach = 256.0f;
     SpellState spells;
 
     // What they could hold or wear, as the pin book describes it -- weapons,

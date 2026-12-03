@@ -352,7 +352,13 @@ ft::Snapshot BuildSnapshot(RE::Actor *actor, double now, const std::vector<std::
     };
     for (const ft::ActorId id : party.allies)
         if (auto *other = actorOf(id))
+        {
             s.allies.push_back(viewOf(other));
+            // What a potion given to them is held against: their alchemy
+            // in force, as the follower's own is read below. One more walk
+            // of an effect list per ally; enemies are never given anything.
+            s.allies.back().alchemy = RunningEffects(other);
+        }
     for (const ft::ActorId id : party.enemies)
         if (auto *other = actorOf(id))
             s.enemies.push_back(viewOf(other));
