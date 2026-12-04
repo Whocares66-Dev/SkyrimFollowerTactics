@@ -100,6 +100,10 @@ The record carries only the fields a rule reads, so a status is written only und
 
 **Forms** are written as `0x<local id>~<plugin>`, the plugin's own id and the plugin that defines the record, the form SPID and KID users already know. Reading resolves the plugin through the data handler, so a record is good after a load-order change without SKSE's `ResolveFormID`. A form with no plugin (made at runtime) is written as its bare id, `0xFF000DE0`, which is only good in the save it came from, which is the only place it is.
 
+## The roster records
+
+Beside them, two records say who the mod manages: `ROST`, the roster, always written, whose absence marks a save made before the roster; and `ROSP`, keys still pending from such a save, written while there are any. Neither is JSON: key and name, length-prefixed (`src/core/Roster.h`). `dev/ROSTER.md` has what they hold and how a save from before them is handed over.
+
 ## The settings record
 
 Beside the follower records the co-save holds one `SETT` record: the player's own choices, which belong to no follower (`src/game/Settings.h`). Its version is the same schema number, and it is one JSON object:

@@ -7,6 +7,7 @@
 #include "game/Log.h"
 #include "game/Packages.h"
 #include "game/Pins.h"
+#include "game/Roster.h"
 #include "game/Sensors.h"
 #include "game/Settings.h"
 #include "game/Util.h"
@@ -518,7 +519,8 @@ SelfArea SelfAreaScore(RE::Actor *caster, RE::MagicItem *spell, RE::Actor *targe
 
 float FollowerScore(RE::CombatInventoryItem *entry, RE::CombatController *controller, RE::Actor *actor, float engine)
 {
-    if (!entry || !entry->item || !controller || !actor || actor->IsPlayerRef() || !actor->IsPlayerTeammate())
+    if (!entry || !entry->item || !controller || !actor || actor->IsPlayerRef() || !actor->IsPlayerTeammate() ||
+        !IsOnRosterCached(actor->GetFormID()))
         return engine;
     RE::TESForm *item = entry->item;
 
@@ -712,8 +714,9 @@ float FollowerScore(RE::CombatInventoryItem *entry, RE::CombatController *contro
 bool SelfDamageMayEquip(RE::CombatInventoryItem *entry, RE::CombatController *controller, RE::Actor *actor)
 {
     if (!entry || !entry->item || !controller || !actor || actor->IsPlayerRef() || !actor->IsPlayerTeammate() ||
-        !CurrentSettings().selfDamageSpells || static_cast<int>(entry->GetCategory()) != kOffence ||
-        !(entry->itemScore > 0.0f) || (controller->state && controller->state->isFleeing))
+        !IsOnRosterCached(actor->GetFormID()) || !CurrentSettings().selfDamageSpells ||
+        static_cast<int>(entry->GetCategory()) != kOffence || !(entry->itemScore > 0.0f) ||
+        (controller->state && controller->state->isFleeing))
         return false;
     auto *spell = entry->item->As<RE::TESObjectWEAP>() ? nullptr : entry->item->As<RE::MagicItem>();
     if (!spell || spell->GetDelivery() != RE::MagicSystem::Delivery::kSelf ||

@@ -17,6 +17,7 @@
 #include "game/Places.h"
 #include "game/PlayerCast.h"
 #include "game/Profiles.h"
+#include "game/Roster.h"
 #include "game/Sensors.h"
 #include "game/Tactics.h"
 #include "game/Toggles.h"
@@ -53,6 +54,8 @@ void OnDataLoaded()
     ft::fix::InstallStaffChargeFix();
     ft::game::FindToggles();
     ft::game::WatchCasts();
+    // Who is managed: opt-in, by hotkey (game/Roster.h).
+    ft::game::InstallRoster();
 
     ft::log::plugin.info("FollowerTactics loaded");
 

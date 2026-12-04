@@ -61,6 +61,11 @@ void AdoptCombatStyle(RE::Actor *actor, const ft::StyleAdjustments &adjustments)
 // nothing is off. Game thread.
 void KeepCombatStyle(RE::Actor *actor);
 
+// Taken off the roster (game/Roster.h): their record back on the style it
+// had, at once rather than at the next load. The tuning is kept, so put
+// back on the roster the tick lends the copy again. Game thread.
+void ReleaseCombatStyle(RE::Actor *actor);
+
 // The setting turned on or off: every tuned follower's style put on or
 // taken off. Queued to the game thread.
 void RequestCombatStylesSynced();

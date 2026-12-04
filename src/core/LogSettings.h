@@ -11,6 +11,7 @@
 
 #include "LogEvent.h"
 
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -25,6 +26,13 @@ struct IniSettings
     // `[Interface] language`: the panel's catalog, "zh-CN"; empty, or
     // "auto", follows the game's own language (core/I18n.h).
     std::string language;
+    // `[Roster]` (game/Roster.h): the key that adds the follower under the
+    // crosshair to the roster or takes them off, as a DirectInput scan code
+    // (0x25, K; 0 for none); whether a box asks first; and whether the
+    // roster is bypassed altogether, everyone managed as before it existed.
+    std::uint32_t rosterHotkey{0x25};
+    bool rosterConfirm{false};
+    bool rosterManageAll{false};
 };
 
 // The file's text, as read. A `[Log]` section with `level` (error, warn,

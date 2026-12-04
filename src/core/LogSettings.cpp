@@ -25,6 +25,37 @@ namespace
     return text == "0" || text == "false" || text == "FALSE" || text == "False" || text == "no" || text == "off";
 }
 
+// A scan code: decimal, or hex with 0x.
+[[nodiscard]] bool ParseKey(std::string_view text, std::uint32_t &out) noexcept
+{
+    int base = 10;
+    if (text.size() > 2 && text[0] == '0' && (text[1] == 'x' || text[1] == 'X'))
+    {
+        base = 16;
+        text.remove_prefix(2);
+    }
+    if (text.empty())
+        return false;
+    std::uint32_t value = 0;
+    for (const char c : text)
+    {
+        int digit = -1;
+        if (c >= '0' && c <= '9')
+            digit = c - '0';
+        else if (base == 16 && c >= 'a' && c <= 'f')
+            digit = c - 'a' + 10;
+        else if (base == 16 && c >= 'A' && c <= 'F')
+            digit = c - 'A' + 10;
+        if (digit < 0)
+            return false;
+        value = value * static_cast<std::uint32_t>(base) + static_cast<std::uint32_t>(digit);
+        if (value > 0xFFFF)
+            return false;
+    }
+    out = value;
+    return true;
+}
+
 } // namespace
 
 IniSettings ParseIniSettings(std::string_view text, std::vector<std::string> &notes)
@@ -58,6 +89,27 @@ IniSettings ParseIniSettings(std::string_view text, std::vector<std::string> &no
         if (section == "Interface" && key == "language")
         {
             settings.language = value == "auto" ? std::string{} : std::string(value);
+            continue;
+        }
+        if (section == "Roster")
+        {
+            if (key == "hotkey")
+            {
+                if (!ParseKey(value, settings.rosterHotkey))
+                    notes.push_back("hotkey \"" + std::string(value) + "\" is not a scan code -- using " +
+                                    std::to_string(settings.rosterHotkey));
+            }
+            else if (key == "confirm" || key == "manageAll")
+            {
+                bool &flag = key == "confirm" ? settings.rosterConfirm : settings.rosterManageAll;
+                if (IsTrue(value))
+                    flag = true;
+                else if (IsFalse(value))
+                    flag = false;
+                else
+                    notes.push_back(std::string(key) + " \"" + std::string(value) +
+                                    "\" is not true or false -- using " + (flag ? "true" : "false"));
+            }
             continue;
         }
         if (section != "Log")

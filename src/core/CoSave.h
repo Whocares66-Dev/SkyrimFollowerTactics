@@ -41,6 +41,12 @@ namespace ft
 inline constexpr std::uint32_t kFollowerRecord = RecordTag('P', 'R', 'O', 'F');
 // One record for the player's own choices, which belong to no follower.
 inline constexpr std::uint32_t kSettingsRecord = RecordTag('S', 'E', 'T', 'T');
+// Who the mod manages (game/Roster.h): key and name, length-prefixed, pair
+// after pair. Its absence marks a save made before the roster existed.
+inline constexpr std::uint32_t kRosterRecord = RecordTag('R', 'O', 'S', 'T');
+// Followers from before the roster not yet seen since (game/Roster.h):
+// keys, length-prefixed. Written only while there are any.
+inline constexpr std::uint32_t kRosterPendingRecord = RecordTag('R', 'O', 'S', 'P');
 
 // The most a record may claim to be. A record is a few kilobytes of JSON;
 // a length in the megabytes is a save that is not ours to read, and taken
