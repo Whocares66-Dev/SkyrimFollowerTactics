@@ -91,6 +91,36 @@ struct RunningEffect
     });
 }
 
+// What a potion on its way to someone would still do for them, read on
+// them each step of a walk (game/Approach.cpp): the stats its restores
+// fill, as they stand on them; its lasting boons, as its record has them;
+// the alchemy running on them. An effect the game side could put in
+// neither is `unread`. Until 2026-12-04 a walk asked only whether their
+// HEALTH was full, so a Restore Magicka or a Fortify carried to someone
+// unhurt was called off the moment it began, and never handed over.
+struct PotionNeedSeen
+{
+    std::vector<Stat> restores;
+    std::vector<RunningEffect> lasting;
+    std::vector<RunningEffect> inForce;
+    bool unread{false};
+};
+
+// Is the bottle still worth handing over: a stat it restores below its
+// top, a lasting boon not already covered on them (AnyWouldLand), or an
+// effect not read -- which is not judged, since giving up a walk on what
+// is not known would be a guess, and the walk's deadline bounds it anyway.
+// A bottle with nothing in it does nothing.
+[[nodiscard]] inline bool PotionStillWanted(const PotionNeedSeen &seen)
+{
+    if (seen.unread)
+        return true;
+    if (std::any_of(seen.restores.begin(), seen.restores.end(),
+                    [](const Stat &s) { return s.max > 0.0f && s.current < s.max; }))
+        return true;
+    return !seen.lasting.empty() && AnyWouldLand(seen.lasting, seen.inForce);
+}
+
 // What is true of an actor beyond the numbers, read off the actor each
 // tick: the statuses it is in, as one bit each. The same for the follower,
 // the player, an ally and an enemy, so a Status condition asks the same

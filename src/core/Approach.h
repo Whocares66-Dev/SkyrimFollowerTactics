@@ -78,7 +78,7 @@ enum class ApproachEnd : std::uint8_t
     Stalled,    // not getting any closer
     Superseded, // another of the party gave it, or is nearer and took it over
     TargetGone, // the one it was for is dead or unloaded
-    NotNeeded,  // they are whole again: someone else saw to it
+    NotNeeded,  // the bottle would do nothing for them now: someone else saw to it
     PotionGone, // the bottle left the giver's bag on the way
     GiverDown,  // the giver is bleeding out, dead or unloaded
     CombatOver, // the fight ended; the area is a fight's
@@ -109,7 +109,7 @@ struct ApproachSeen
 {
     bool targetPresent{true}; // alive, loaded
     float distance{0.0f};     // giver to target, centre to centre, as the give's reach is measured
-    bool targetWhole{false};  // at full health: nothing left to restore
+    bool notNeeded{false};    // the bottle would do nothing for them now (Snapshot.h, PotionStillWanted)
     bool potionCarried{true}; // the bottle chosen is still in the giver's bag
     bool giverAble{true};     // alive, loaded, not bleeding out
     bool giverInCombat{true};

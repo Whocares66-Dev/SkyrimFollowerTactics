@@ -3,6 +3,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "core/Approach.h"
+#include "core/Snapshot.h"
 
 #include <string>
 
@@ -98,7 +99,7 @@ TEST_CASE("a walk with nothing left to do ends before it arrives", "[approach]")
     // Healed by someone else on the way: the bottle stays in the bag, even
     // at arm's length.
     ApproachSeen whole = Walking(50.0f);
-    whole.targetWhole = true;
+    whole.notNeeded = true;
     REQUIRE(AdvanceApproach(state, whole, 1.0, kReach) == ApproachEnd::NotNeeded);
 
     ApproachSeen spent = Walking(50.0f);
@@ -238,4 +239,61 @@ TEST_CASE("the walk's tuning is held to its ranges", "[approach]")
     REQUIRE(ApproachSecondsFor(1500.0f, 20.0) == 2.0 + 1500.0 / 150.0);
     // Never under the floor, whatever the slider says.
     REQUIRE(ApproachSecondsFor(100.0f, 1.0) == kApproachMinSeconds);
+}
+
+TEST_CASE("a potion is still wanted for what it restores, not only for health", "[approach]")
+{
+    // Restore Magicka carried to someone at full health and half magicka:
+    // until 2026-12-04 the walk was called off at once as "no longer
+    // needed", because only their health was asked.
+    PotionNeedSeen magicka;
+    magicka.restores = {Stat{50.0f, 100.0f}};
+    REQUIRE(PotionStillWanted(magicka));
+
+    // Whatever it restores already full: nothing to do.
+    PotionNeedSeen full;
+    full.restores = {Stat{100.0f, 100.0f}};
+    REQUIRE_FALSE(PotionStillWanted(full));
+
+    // A stat with no top read is not judged wanting.
+    PotionNeedSeen unknownTop;
+    unknownTop.restores = {Stat{0.0f, 0.0f}};
+    REQUIRE_FALSE(PotionStillWanted(unknownTop));
+
+    // Two restores, one of them wanting, is wanted.
+    PotionNeedSeen both;
+    both.restores = {Stat{100.0f, 100.0f}, Stat{10.0f, 80.0f}};
+    REQUIRE(PotionStillWanted(both));
+}
+
+TEST_CASE("a lasting boon is wanted unless one as strong is already on them", "[approach]")
+{
+    // Fortify Health carried to someone unhurt: wanted, for the boon.
+    PotionNeedSeen fortify;
+    fortify.lasting = {RunningEffect{"Fortify Health", 50.0f}};
+    REQUIRE(PotionStillWanted(fortify));
+
+    // The same already running as strongly: a bottle spent for nothing.
+    fortify.inForce = {RunningEffect{"Fortify Health", 50.0f}};
+    REQUIRE_FALSE(PotionStillWanted(fortify));
+
+    // A weaker one running: the stronger is still a gain.
+    fortify.inForce = {RunningEffect{"Fortify Health", 20.0f}};
+    REQUIRE(PotionStillWanted(fortify));
+
+    // A full restore beside a boon not yet up: wanted for the boon.
+    PotionNeedSeen mixed;
+    mixed.restores = {Stat{100.0f, 100.0f}};
+    mixed.lasting = {RunningEffect{"Resist Fire", 40.0f}};
+    REQUIRE(PotionStillWanted(mixed));
+}
+
+TEST_CASE("an effect that was not read keeps the potion wanted; an empty bottle is not", "[approach]")
+{
+    PotionNeedSeen unread;
+    unread.restores = {Stat{100.0f, 100.0f}};
+    unread.unread = true;
+    REQUIRE(PotionStillWanted(unread));
+
+    REQUIRE_FALSE(PotionStillWanted(PotionNeedSeen{}));
 }

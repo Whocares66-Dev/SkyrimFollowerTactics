@@ -103,7 +103,7 @@ ApproachEnd AdvanceApproach(ApproachState &state, const ApproachSeen &seen, doub
         return ApproachEnd::PotionGone;
     if (seen.givenByAnother)
         return ApproachEnd::Superseded;
-    if (seen.targetWhole)
+    if (seen.notNeeded)
         return ApproachEnd::NotNeeded;
     if (seen.distance <= reach)
         return ApproachEnd::Arrived;

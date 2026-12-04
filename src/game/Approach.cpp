@@ -183,12 +183,11 @@ bool Step(Walk &walk, double now)
     seen.givenByAnother = GivenByAnother(walk.giverId, walk.targetId, now);
     seen.targetPresent = target && !target->IsDead() && target->Is3DLoaded();
     seen.distance = DistanceBetween(giver, target);
-    if (target)
-    {
-        const ft::Stat health = ReadStat(target, RE::ActorValue::kHealth);
-        seen.targetWhole = health.max > 0.0f && health.current >= health.max;
-    }
     auto *potion = RE::TESForm::LookupByID<RE::AlchemyItem>(walk.potion);
+    // What this bottle does, not only health: a Restore Magicka or a
+    // Fortify carried to someone unhurt is still worth the walk.
+    if (target && potion)
+        seen.notNeeded = !ft::PotionStillWanted(PotionNeedOn(potion, target));
     seen.potionCarried = giver && potion && CarriedOf(giver, potion).count > 0;
 
     const ft::ApproachEnd end = ft::AdvanceApproach(walk.state, seen, now, ft::Snapshot::kDefaultGiveReach);

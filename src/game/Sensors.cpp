@@ -118,6 +118,13 @@ std::vector<ft::RunningEffect> RunningEffects(RE::Actor *actor)
     return out;
 }
 
+// The three stats a restore can fill, and only those: a value modifier on
+// anything else (a regeneration rate, a skill) is a boon, not a refill.
+bool Refillable(RE::ActorValue av)
+{
+    return av == RE::ActorValue::kHealth || av == RE::ActorValue::kMagicka || av == RE::ActorValue::kStamina;
+}
+
 // Whom an actor is fighting, as the engine sees it, if they are still
 // alive: the dead are nobody's target.
 ft::ActorId LiveTargetOf(RE::Actor *actor)
@@ -149,6 +156,43 @@ ft::Stat ReadStat(RE::Actor *actor, RE::ActorValue av)
     // Tactics.cpp to make a wrong reading visible rather than merely wrong.
     const float current = owner->GetActorValue(av);
     return ft::Stat{current, current - actor->GetActorValueModifier(RE::ACTOR_VALUE_MODIFIER::kDamage, av)};
+}
+
+// Each boon of the bottle as its record has it. A value modifier on health,
+// magicka or stamina is a restore, read as the stat stands on them --
+// instant on a vanilla bottle, over time under a potion overhaul, and a
+// refill either way. Any other boon that lasts is held against what runs
+// on them, by name and strength, as the bag's own are (RunningEffects,
+// LastingOf). A bane is no reason to hand it over and is passed by; an
+// instant boon of any other kind is not judged (`unread`).
+ft::PotionNeedSeen PotionNeedOn(RE::AlchemyItem *potion, RE::Actor *target)
+{
+    ft::PotionNeedSeen seen;
+    if (!potion || !target)
+        return seen;
+    using Archetype = RE::EffectArchetypes::ArchetypeID;
+    for (auto *effect : potion->effects)
+    {
+        auto *base = effect ? effect->baseEffect : nullptr;
+        if (!base || base->IsDetrimental() || base->IsHostile())
+            continue;
+        const auto archetype = base->GetArchetype();
+        const RE::ActorValue av = base->data.primaryAV;
+        if (archetype == Archetype::kValueModifier && Refillable(av))
+            seen.restores.push_back(ReadStat(target, av));
+        else if (effect->GetDuration() > 0)
+        {
+            const char *name = base->GetFullName();
+            if (name && *name)
+                seen.lasting.push_back({name, effect->GetMagnitude()});
+            else
+                seen.unread = true;
+        }
+        else
+            seen.unread = true;
+    }
+    seen.inForce = RunningEffects(target);
+    return seen;
 }
 
 namespace
