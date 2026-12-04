@@ -46,6 +46,10 @@ enum class Verdict : std::uint8_t
     Taken,            // a give to one of the party another giver is seeing to (core/Approach.h)
     BeingHealed,      // a give to one of the party someone is casting a heal at (core/Approach.h, GiveClaim)
     TargetDown,       // a give to one of the party who is bleeding out: a bottle is not for the fallen
+    NotDown,          // a help up to one of the party who is not bleeding out
+    HelpedThisFight,  // a help up to one raised once already this fight
+    TooTired,         // a help up the helper has not the stamina for
+    HelpUpResting,    // a help up while the helper fights on after an attempt given up
     InvalidCondition, // this subject/predicate pair is not answerable at all
     Queued,           // an edge rule whose list waits behind another's on the same edge
     NotReached,       // an earlier rule already fired

@@ -898,6 +898,36 @@ Verdict GiveAvailability(const Snapshot &snap, ActorId target)
     return Verdict::Fired;
 }
 
+// One of the party down in bleedout, within a step or two (core/HelpUp.h).
+// Each reason it waits is its own, so the rule's line says which: not
+// down, raised once already this fight, someone else at it or casting a
+// heal at them, the helper resting after an attempt given up, too far, too
+// tired. Whether the moment by them goes undisturbed is the game's to
+// see, after it fires.
+Verdict HelpUpAvailability(const Snapshot &snap, ActorId target)
+{
+    const ActorView *ally = target != 0 && target != snap.self ? snap.Ally(target) : nullptr;
+    if (!ally)
+        return Verdict::NoTarget;
+    if (!ally->traits.Has(StatusKind::BleedingOut))
+        return Verdict::NotDown;
+    if (ally->helpedUp)
+        return Verdict::HelpedThisFight;
+    // Another helper at them, or a heal on its way, which stands them up
+    // as well: left to them, whoever is nearer.
+    if (ally->helping.by != 0 && ally->helping.by != snap.self)
+        return Verdict::Taken;
+    if (ally->giving.healing && ally->giving.by != snap.self)
+        return Verdict::BeingHealed;
+    if (snap.helpUpResting)
+        return Verdict::HelpUpResting;
+    if (snap.helpUpReach <= 0.0f || ally->distance > snap.helpUpReach)
+        return Verdict::OutOfReach;
+    if (snap.stamina.current < snap.helpUpStaminaCost)
+        return Verdict::TooTired;
+    return Verdict::Fired;
+}
+
 // What goes on cooldown when this action fires. The action, its form and
 // its target, so that healing the player does not block healing an ally --
 // except Attack and the blows, which are keyed by the action alone: the
@@ -951,6 +981,8 @@ Verdict Availability(const Action &a, const Snapshot &snap, const EvalContext &c
         gate = BlowAvailability(a, snap, target);
     else if (IsGive(a.kind))
         gate = GiveAvailability(snap, target);
+    else if (IsHelpUp(a.kind))
+        gate = HelpUpAvailability(snap, target);
     if (gate != Verdict::Fired)
         return gate;
 
@@ -1355,11 +1387,15 @@ const char *Explain(Verdict v, ActionKind action) noexcept
             return N_("no enemy to point at");
         if (IsGive(action))
             return N_("no one of the party to give it to");
+        if (IsHelpUp(action))
+            return N_("no one of the party to help up");
         return ToString(v);
 
     case Verdict::OutOfReach:
         if (IsGive(action))
             return N_("too far away to hand it over");
+        if (IsHelpUp(action))
+            return N_("too far away to help them up");
         return ToString(v);
 
     case Verdict::NoMeleeWeapon:
@@ -1456,6 +1492,14 @@ const char *ToString(Verdict v) noexcept
         return N_("someone is casting a heal at them");
     case Verdict::TargetDown:
         return N_("they are bleeding out: a potion is not for the fallen");
+    case Verdict::NotDown:
+        return N_("they are not down");
+    case Verdict::HelpedThisFight:
+        return N_("already helped up once this fight");
+    case Verdict::TooTired:
+        return N_("too tired to help them up");
+    case Verdict::HelpUpResting:
+        return N_("catching breath after a failed attempt");
     case Verdict::InvalidCondition:
         return N_("invalid condition");
     case Verdict::Queued:
@@ -1524,6 +1568,14 @@ const char *WireName(Verdict v) noexcept
         return "being-healed";
     case Verdict::TargetDown:
         return "target-down";
+    case Verdict::NotDown:
+        return "not-down";
+    case Verdict::HelpedThisFight:
+        return "helped-this-fight";
+    case Verdict::TooTired:
+        return "too-tired";
+    case Verdict::HelpUpResting:
+        return "help-up-resting";
     case Verdict::InvalidCondition:
         return "invalid-condition";
     case Verdict::Queued:

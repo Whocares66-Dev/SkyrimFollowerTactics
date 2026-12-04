@@ -28,6 +28,11 @@ namespace ft::game
 // Whether `actor` is walking over to give right now.
 [[nodiscard]] bool IsApproaching(const RE::Actor *actor);
 
+// Staggered, knocked down, getting up or ragdolled: not on their feet to
+// act, through no fault of what they were asked. A walk's clocks stand
+// still for it; a help up's moment starts again (game/HelpUp.cpp).
+[[nodiscard]] bool KnockedAbout(RE::Actor *actor);
+
 // Whether `actor` gave up a walk as stuck or too slow a moment ago, and
 // fights on a while before being drawn again: the give reach stays a
 // hand's until then (Sensors.cpp).

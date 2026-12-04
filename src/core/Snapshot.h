@@ -258,6 +258,12 @@ struct ActorView
     // This follower has given up walking to them for a while, after walks
     // that failed (game/Approach.cpp): a give reaches them only by hand.
     bool noWalk{false};
+    // Another of the party raising them from bleedout right now (`by`, the
+    // helper), or one who just has (core/HelpUp.h, game/HelpUp.cpp). Read
+    // for the allies only.
+    GiveClaim helping{};
+    // Raised from bleedout once already this fight: once a fight each.
+    bool helpedUp{false};
 };
 
 // A corpse nearby: dead, not already raised or summoned, loaded. Its level
@@ -925,6 +931,13 @@ struct Snapshot
     // or the engine's layout not what was read (game/CombatArea.h) -- and
     // then a give further than a hand's reach waits, as it always did.
     float approachReach{0.0f};
+    // Help up (core/HelpUp.h): how close the fallen must be, zero where
+    // this follower cannot raise anyone (out of a fight, the player); the
+    // stamina a raise costs them, in points; and whether they are fighting
+    // on for a while after an attempt given up.
+    float helpUpReach{0.0f};
+    float helpUpStaminaCost{0.0f};
+    bool helpUpResting{false};
     static constexpr float kDefaultApproachReach = 1536.0f;
     SpellState spells;
 

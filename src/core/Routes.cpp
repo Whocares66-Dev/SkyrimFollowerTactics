@@ -33,6 +33,10 @@ Route RouteOf(ActionKind kind, Performer performer) noexcept
         // drinks their own and packs the followers' bags; handing a bottle
         // to a follower is no rule they would write.
         return player ? Route::None : Route::Give;
+    case ActionKind::HelpUp:
+        // A follower's, as a give is: the player raises a follower by their
+        // own hand, not by a rule.
+        return player ? Route::None : Route::HelpUp;
     case ActionKind::ApplyStrongest:
     case ActionKind::ApplyWeakest:
     case ActionKind::ApplyAny:

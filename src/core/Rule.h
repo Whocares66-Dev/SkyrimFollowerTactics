@@ -346,6 +346,12 @@ enum class ActionKind : std::uint8_t
     GiveStrongest,
     GiveWeakest,
     GivePotion, // one specific potion, named by actionForm
+    // Help up: raise one of the party from bleedout -- the ally the
+    // condition matched, a named follower -- when within a step or two
+    // (core/HelpUp.h). Not a full heal: they stand with 30% of their
+    // health, and the helper pays in stamina and in a moment by them. Once
+    // a fight per one raised.
+    HelpUp,
     // No "stop fighting", "flee" or "hold position": the combat AI decides
     // whether it respects a pushed package, and a rule that may or may not
     // be obeyed is worse than none (removed 2026-09-04).
@@ -361,6 +367,8 @@ enum class ActionKind : std::uint8_t
 // every question a consume asks of the follower is asked of the one given
 // to instead (Evaluator.cpp). Potions only.
 [[nodiscard]] bool IsGive(ActionKind action) noexcept;
+// Help up: raising one of the party from bleedout (core/HelpUp.h).
+[[nodiscard]] bool IsHelpUp(ActionKind action) noexcept;
 // The eight that choose by an effect: the strongest or weakest potion,
 // food, ingredient or poison carried with Action::effect.
 [[nodiscard]] bool IsPolicy(ActionKind action) noexcept;

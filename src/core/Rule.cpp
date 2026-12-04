@@ -15,6 +15,11 @@ double MinimumCooldown(ActionKind action) noexcept
     // own routines.
     if (IsConsume(action) || IsApply(action) || IsCharge(action) || IsGive(action))
         return 3.0;
+    // Help up: the attempt itself holds their other rules while it lasts
+    // (game/HelpUp.h); this only keeps a refused start from re-firing on
+    // every tick.
+    if (IsHelpUp(action))
+        return 2.0;
     // The casts. Measured: the AI picks the package up on the same tick,
     // and a heal lands 0.9-2.2 s later. Two seconds lets the next
     // evaluation see the result of this one without re-firing into a cast
@@ -82,6 +87,11 @@ bool IsConsume(ActionKind action) noexcept
     default:
         return false;
     }
+}
+
+bool IsHelpUp(ActionKind action) noexcept
+{
+    return action == ActionKind::HelpUp;
 }
 
 bool IsGive(ActionKind action) noexcept
@@ -273,6 +283,11 @@ bool IsActionValidFor(ActionTargetKind target, ActionKind action) noexcept
         // never to an enemy or whoever last struck.
         return target == ActionTargetKind::Player || target == ActionTargetKind::Ally ||
                target == ActionTargetKind::Follower;
+    case ActionKind::HelpUp:
+        // One of the party who can bleed out: the ally the condition
+        // matched, a named follower. Not the player, who in the vanilla
+        // game does not bleed out but dies; not oneself.
+        return target == ActionTargetKind::Ally || target == ActionTargetKind::Follower;
     default:
         // Potions, pins, and what the follower does with their own feet.
         return target == ActionTargetKind::Self;

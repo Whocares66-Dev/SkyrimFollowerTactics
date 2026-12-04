@@ -307,6 +307,11 @@ ActionResult RequestApproach(RE::Actor *giver, std::uint32_t potionForm, RE::Act
     return ActionResult::Requested;
 }
 
+bool KnockedAbout(RE::Actor *actor)
+{
+    return Knocked(actor);
+}
+
 bool IsApproaching(const RE::Actor *actor)
 {
     if (!actor)

@@ -14,6 +14,7 @@
 #include "game/CombatArea.h"
 #include "game/CustomSkillsFramework.h"
 #include "game/Effects.h"
+#include "game/HelpUp.h"
 #include "game/Hits.h"
 #include "game/Inventory.h"
 #include "game/Log.h"
@@ -480,6 +481,10 @@ ft::Snapshot BuildSnapshot(RE::Actor *actor, double now, const std::vector<std::
             // No giver on them: is someone healing them by spell instead?
             if (s.allies.back().giving.by == 0)
                 s.allies.back().giving = HealClaimOn(other, casters);
+            // Someone raising them from bleedout, and whether they have
+            // been raised once already this fight (game/HelpUp.h).
+            s.allies.back().helping = HelpClaimOn(id);
+            s.allies.back().helpedUp = RaisedThisFight(id);
             s.allies.back().noWalk = WalkGivenUp(actor, id, clock);
         }
     for (const ft::ActorId id : party.enemies)
@@ -493,6 +498,15 @@ ft::Snapshot BuildSnapshot(RE::Actor *actor, double now, const std::vector<std::
     if (!actor->IsPlayerRef() && s.inCombat && CurrentSettings().giveApproach && CombatAreasAvailable() &&
         !ApproachResting(actor, TacticsSeconds()))
         s.approachReach = CurrentSettings().approach.reach;
+    // Raising one of the party from bleedout (core/HelpUp.h): a follower's,
+    // in a fight. The cost is in stamina points, a share of their maximum.
+    if (!actor->IsPlayerRef() && s.inCombat)
+    {
+        const ft::HelpUpStyle &help = CurrentHelpUpStyle();
+        s.helpUpReach = help.reach;
+        s.helpUpStaminaCost = help.staminaCost * ReadStat(actor, RE::ActorValue::kStamina).max;
+        s.helpUpResting = HelpUpResting(actor, TacticsSeconds());
+    }
 
     lap(Step::Party);
     for (const bool left : {false, true})
