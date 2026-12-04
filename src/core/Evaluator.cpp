@@ -885,9 +885,10 @@ Verdict GiveAvailability(const Snapshot &snap, ActorId target)
     if (ally->distance > reach)
         return Verdict::OutOfReach;
     // Another of the party is on their way with one, or has just given one:
-    // left to them, unless this follower is a good deal nearer.
+    // left to them, unless this follower is a good deal nearer. Someone
+    // casting a heal at them: left to the spell, whoever is nearer.
     if (YieldsTo(ally->giving, snap.self, ally->distance, snap.giveReach))
-        return Verdict::Taken;
+        return ally->giving.healing ? Verdict::BeingHealed : Verdict::Taken;
     return Verdict::Fired;
 }
 
@@ -1445,6 +1446,8 @@ const char *ToString(Verdict v) noexcept
         return N_("power already used today");
     case Verdict::Taken:
         return N_("someone else is seeing to them");
+    case Verdict::BeingHealed:
+        return N_("someone is casting a heal at them");
     case Verdict::InvalidCondition:
         return N_("invalid condition");
     case Verdict::Queued:
@@ -1509,6 +1512,8 @@ const char *WireName(Verdict v) noexcept
         return "power-used";
     case Verdict::Taken:
         return "taken";
+    case Verdict::BeingHealed:
+        return "being-healed";
     case Verdict::InvalidCondition:
         return "invalid-condition";
     case Verdict::Queued:

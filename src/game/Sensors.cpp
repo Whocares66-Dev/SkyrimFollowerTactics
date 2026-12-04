@@ -125,6 +125,69 @@ bool Refillable(RE::ActorValue av)
     return av == RE::ActorValue::kHealth || av == RE::ActorValue::kMagicka || av == RE::ActorValue::kStamina;
 }
 
+// A healing spell: one of its effects a boon that refills health -- Healing
+// Hands, Heal Other, a mod's own -- read off the effect records, not the
+// names, as a potion's restore is (PotionNeedOn).
+bool RestoresHealth(const RE::MagicItem *spell)
+{
+    if (!spell)
+        return false;
+    return std::any_of(spell->effects.begin(), spell->effects.end(), [](const RE::Effect *effect) {
+        const auto *base = effect ? effect->baseEffect : nullptr;
+        return base && !base->IsDetrimental() && !base->IsHostile() &&
+               base->GetArchetype() == RE::EffectArchetypes::ArchetypeID::kValueModifier &&
+               base->data.primaryAV == RE::ActorValue::kHealth;
+    });
+}
+
+// A hand on its way to a spell or holding it: starting, charging, charged
+// and held, casting. Not idle, and not the interrupt states it passes
+// through on the way out.
+bool HandBusy(RE::MagicCaster::State state)
+{
+    using S = RE::MagicCaster::State;
+    return state == S::kUnk01 || state == S::kUnk02 || state == S::kReady || state == S::kUnk04 ||
+           state == S::kCharging || state == S::kCasting;
+}
+
+// Someone of the party casting a heal at `target` (core/Approach.h,
+// GiveClaim::healing): one of our casts armed for them, from the arm --
+// before the AI has begun it -- or any hand of `casters` charging or
+// casting a healing spell with them as its desired target, which is how
+// the combat AI's own heals on an ally are seen. Nobody: an empty claim.
+ft::GiveClaim HealClaimOn(RE::Actor *target, const std::vector<RE::Actor *> &casters)
+{
+    ft::GiveClaim claim;
+    if (!target)
+        return claim;
+    const auto targetId = target->GetFormID();
+    claim.by = ArmedCastAt(
+        targetId, [](std::uint32_t form) { return RestoresHealth(RE::TESForm::LookupByID<RE::MagicItem>(form)); });
+    if (claim.by == 0)
+    {
+        using Source = RE::MagicSystem::CastingSource;
+        for (RE::Actor *caster : casters)
+        {
+            if (claim.by != 0)
+                break;
+            if (!caster)
+                continue;
+            for (const Source source : {Source::kLeftHand, Source::kRightHand})
+            {
+                const auto *hand = caster->GetMagicCaster(source);
+                if (hand && hand->currentSpell && HandBusy(hand->state.get()) &&
+                    hand->desiredTarget.get().get() == target && RestoresHealth(hand->currentSpell))
+                {
+                    claim.by = caster->GetFormID();
+                    break;
+                }
+            }
+        }
+    }
+    claim.healing = claim.by != 0;
+    return claim;
+}
+
 // Whom an actor is fighting, as the engine sees it, if they are still
 // alive: the dead are nobody's target.
 ft::ActorId LiveTargetOf(RE::Actor *actor)
@@ -396,6 +459,12 @@ ft::Snapshot BuildSnapshot(RE::Actor *actor, double now, const std::vector<std::
         const auto it = byId.find(id);
         return it != byId.end() ? it->second : RE::TESForm::LookupByID<RE::Actor>(id);
     };
+    // Who could be casting a heal at one of them: the party and this
+    // follower (HealClaimOn).
+    std::vector<RE::Actor *> casters{actor};
+    for (const ft::ActorId id : party.allies)
+        if (auto *other = actorOf(id))
+            casters.push_back(other);
     for (const ft::ActorId id : party.allies)
         if (auto *other = actorOf(id))
         {
@@ -408,6 +477,9 @@ ft::Snapshot BuildSnapshot(RE::Actor *actor, double now, const std::vector<std::
             // follower has given up walking to them (game/Approach.h).
             const double clock = TacticsSeconds();
             s.allies.back().giving = GiveClaimOn(id, clock);
+            // No giver on them: is someone healing them by spell instead?
+            if (s.allies.back().giving.by == 0)
+                s.allies.back().giving = HealClaimOn(other, casters);
             s.allies.back().noWalk = WalkGivenUp(actor, id, clock);
         }
     for (const ft::ActorId id : party.enemies)

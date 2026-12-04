@@ -50,6 +50,7 @@
   "shout on cooldown, waiting": "shout on cooldown, waiting",
   "power already used today": "power already used today",
   "someone else is seeing to them": "someone else is seeing to them",
+  "someone is casting a heal at them": "someone is casting a heal at them",
   "invalid condition": "invalid condition",
   "waiting its turn behind the rule above on the same edge": "waiting its turn behind the rule above on the same edge",
   "not reached": "not reached",

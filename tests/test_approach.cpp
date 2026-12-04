@@ -212,6 +212,20 @@ TEST_CASE("one giver at a time sees to someone, unless another is a good deal ne
 
     // A potion just given: no one else gives, however near.
     REQUIRE(YieldsTo(GiveClaim{kJenassa, 0.0f, true}, kLydia, 50.0f, kHand));
+
+    // Jenassa casting a heal at them: no one else gives, however near,
+    // however far the caster stands -- a spell needs no walk.
+    GiveClaim healing{kJenassa, 0.0f, false};
+    healing.healing = true;
+    REQUIRE(YieldsTo(healing, kLydia, 50.0f, kHand));
+    REQUIRE(YieldsTo(healing, kLydia, 1500.0f, kHand));
+    // Even within a hand's reach of them, where a walker far off would be
+    // taken over: a heal on its way is not a walk to be beaten to them.
+    healing.distance = 1000.0f;
+    REQUIRE(YieldsTo(healing, kLydia, 200.0f, kHand));
+    // Lydia's own heal is no claim against Lydia.
+    healing.by = kLydia;
+    REQUIRE_FALSE(YieldsTo(healing, kLydia, 50.0f, kHand));
 }
 
 TEST_CASE("the walk's tuning is held to its ranges", "[approach]")

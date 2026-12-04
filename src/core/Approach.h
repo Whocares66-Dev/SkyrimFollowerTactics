@@ -133,6 +133,12 @@ struct GiveClaim
     std::uint32_t by{0}; // the giver, by FormID (an ActorId)
     float distance{0.0f};
     bool justGiven{false};
+    // Not a giver: one of the party casting a healing spell at them -- one
+    // of our casts armed for them, or a hand charging or casting a heal
+    // with them as its target. A bottle as well would heal twice what one
+    // needed, so no one else gives them one while it lasts. `by` is the
+    // caster.
+    bool healing{false};
 };
 
 // A giver nearer than the one walking by this much takes the walk over;

@@ -26,7 +26,7 @@ bool YieldsTo(const GiveClaim &claim, std::uint32_t self, float distance, float 
 {
     if (claim.by == 0 || claim.by == self)
         return false;
-    if (claim.justGiven)
+    if (claim.justGiven || claim.healing)
         return true;
     if (distance <= handReach && claim.distance > handReach)
         return false;

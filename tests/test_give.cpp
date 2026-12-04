@@ -427,6 +427,31 @@ TEST_CASE("a give to someone another giver is seeing to is left to them", "[give
         REQUIRE(trace.at(0) == Verdict::Taken);
     }
 
+    SECTION("someone casting a heal at them: no bottle, even from right beside them, and it says why")
+    {
+        Snapshot s = Hurt(30.0f, 100.0f);
+        GiveClaim healer{kJenassa, 0.0f, false};
+        healer.healing = true;
+        Player(s).giving = healer;
+        EvalContext ctx;
+        Trace trace;
+        REQUIRE_FALSE(Evaluate(rs, s, ctx, &trace).Fired());
+        REQUIRE(trace.at(0) == Verdict::BeingHealed);
+        REQUIRE(std::string(Explain(Verdict::BeingHealed, ActionKind::GiveStrongest)) ==
+                "someone is casting a heal at them");
+    }
+
+    SECTION("the heal being cast is this follower's own: the bottle can still go")
+    {
+        Snapshot s = Hurt(30.0f, 100.0f);
+        s.self = 0xA2C94;
+        GiveClaim own{s.self, 0.0f, false};
+        own.healing = true;
+        Player(s).giving = own;
+        EvalContext ctx;
+        REQUIRE(Evaluate(rs, s, ctx).Fired());
+    }
+
     SECTION("a rule beneath still gets its turn")
     {
         RuleSet two = rs;
