@@ -8,6 +8,12 @@ has_toc: false
 
 # Changelog
 
+## Unreleased
+
+- **Choose who is managed:** Follower Tactics now manages only the followers you add. Look at a follower and press `K` to add or remove them; the new `Managed followers` page lists them. `manageAll = true` in `FollowerTactics.ini` restores the old behaviour.
+- **Older saves carry over:** followers the mod managed in a save from an earlier version are added automatically, including those waiting elsewhere, the next time they follow you.
+- **Clean release:** a follower you remove gets their own combat style back at once and stops training, but keeps what they learned. Unmanaged followers still count as allies in your rules.
+
 ## 0.5.2
 
 Changes since `v0.5.1`:

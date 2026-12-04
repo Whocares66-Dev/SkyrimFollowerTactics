@@ -205,6 +205,10 @@ void BeforeSave();
 // --- the co-save (SKSE's callbacks, game thread) ------------------------------
 
 [[nodiscard]] std::vector<CoSaveRecord> SaveRecords();
+// The placed references the ledger holds, as "plugin-LOCAL#ref" keys: what
+// Follower Tactics' roster adopts from a save made before it (game/Roster.h).
+// A companion placed at runtime has no such key and is left out.
+[[nodiscard]] std::vector<std::string> CompanionReferenceKeys();
 void LoadRecords(const std::vector<CoSaveRecord> &records);
 // SKSE's revert callback, mid-load or before a new game: the views go and
 // the ledger is emptied. Nothing of ours is on a record to take off.

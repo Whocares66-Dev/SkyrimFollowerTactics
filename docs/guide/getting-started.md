@@ -44,6 +44,23 @@ The follower list shows nearby followers. An already-open page for a follower wh
 
 The player and followers start with no [tactics]({{ '/tactics/' | relative_url }}). Add combat rules on the `Tactics` tab and out-of-combat rules on `Idle Tactics`. Nothing changes until you add a rule. [Follower training]({{ '/training/' | relative_url }}) is enabled by default and begins when an eligible follower uses a skill.
 
+## Choosing who is managed
+
+By default the mod manages nobody. Look at a follower and press <kbd>K</kbd> to add them; a notification confirms it. Press <kbd>K</kbd> on them again to take them off. Only managed followers get tactics, pins and bans, combat style tuning, varied AI choices and training; everyone else is left to the game and to their own mod's scripts. Unmanaged followers still count as allies in your rules.
+
+The `Managed followers` page in the panel lists everyone on the roster, nearby or away, with a `Remove` button for each. A follower you take off keeps what they already learned through training but learns nothing more until you add them again.
+
+The roster is saved with your game. A save made with an earlier version keeps every follower the mod managed in it: those with you are added when you load it, and those waiting elsewhere the next time they follow you. If one of them will never come back, `Stop waiting for them` on the `Managed followers` page forgets them.
+
+Change the key, turn on an "Are you sure?" box, or turn the roster off (everyone managed, as before) in `Data\SKSE\Plugins\FollowerTactics.ini`:
+
+```ini
+[Roster]
+hotkey = 0x25     ; a DirectInput scan code: 0x25 is K, 0x22 is G; 0 for none
+confirm = false
+manageAll = false
+```
+
 ## Saving your changes
 
 Both tactics lists, their enable / disable switches, pins, bans, Settings choices, combat-style adjustments, and follower training records are saved when you save the game, including quicksaves and autosaves. There is no separate save button for the mod.

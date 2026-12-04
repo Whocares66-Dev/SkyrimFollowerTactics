@@ -15,6 +15,7 @@
 #include "game/Pins.h"
 #include "game/PlayerCast.h"
 #include "game/Profiles.h"
+#include "game/Roster.h"
 #include "game/Sensors.h"
 #include "game/Sheet.h"
 #include "game/Util.h"
@@ -300,20 +301,37 @@ ft::Capabilities RuntimeCapabilities(const RE::Actor *actor)
 // engine's own DismissedFollowerFaction has the last word. Currently
 // following is the question, and it is not the same question as nearby:
 // both answers hold for a follower waiting in another hold.
-bool IsManagedFollower(RE::Actor *raw)
+bool IsPartyFollower(RE::Actor *raw)
 {
     return raw && !raw->IsDead() && raw->IsPlayerTeammate() && IsPerson(raw) && !IsDismissedFollower(raw);
 }
 
-void CollectFrom(const RE::BSTArray<RE::ActorHandle> &handles, std::vector<RE::Actor *> &into)
+// And one the player put on the roster (game/Roster.h): opt-in, so a
+// follower nobody added is left to the engine and to their own scripts.
+bool IsManagedFollower(RE::Actor *raw)
+{
+    return IsPartyFollower(raw) && IsOnRoster(raw);
+}
+
+void CollectFrom(const RE::BSTArray<RE::ActorHandle> &handles, std::vector<RE::Actor *> &into,
+                 bool (*test)(RE::Actor *))
 {
     for (auto &handle : handles)
     {
         auto actor = handle.get();
         RE::Actor *raw = actor ? actor.get() : nullptr;
-        if (IsManagedFollower(raw))
+        if (test(raw))
             into.push_back(raw);
     }
+}
+
+// Every follower near, managed or not: the party a page's rules can name.
+std::vector<RE::Actor *> CollectPartyFollowers()
+{
+    std::vector<RE::Actor *> followers;
+    if (auto *processLists = RE::ProcessLists::GetSingleton())
+        CollectFrom(processLists->highActorHandles, followers, IsPartyFollower);
+    return followers;
 }
 
 std::vector<RE::Actor *> CollectManagedFollowers()
@@ -335,7 +353,7 @@ std::vector<RE::Actor *> CollectManagedFollowers()
     // EVALUATED, not whether they exist -- an earlier version conflated the two
     // and the panel stayed empty until a fight started, which is exactly when
     // you cannot calmly read it. Rules are authored before the fight.
-    CollectFrom(processLists->highActorHandles, followers);
+    CollectFrom(processLists->highActorHandles, followers, IsManagedFollower);
     return followers;
 }
 
@@ -443,7 +461,7 @@ void FillTactics(RE::Actor *actor, FollowerView &v, ft::Moment moment)
     std::vector<RE::Actor *> others;
     if (auto *player = RE::PlayerCharacter::GetSingleton(); player && player != actor)
         others.push_back(player);
-    for (auto *other : CollectManagedFollowers())
+    for (auto *other : CollectPartyFollowers())
     {
         if (other && other != actor)
         {

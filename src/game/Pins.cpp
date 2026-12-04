@@ -17,6 +17,7 @@
 
 #include "game/Packages.h"
 #include "game/PlayerCast.h"
+#include "game/Roster.h"
 
 #include "game/Bag.h"
 #include "game/Tactics.h"
@@ -1069,7 +1070,7 @@ bool ShadowedEntry(RE::CombatInventoryItem *entry, RE::Actor *actor, const char 
 {
     // A flag read, ahead of the lock: out of the player's service the book
     // waits for them to rejoin (Pins.h).
-    if (!entry || !entry->item || !actor || !actor->IsPlayerTeammate())
+    if (!entry || !entry->item || !actor || !actor->IsPlayerTeammate() || !IsOnRosterCached(actor->GetFormID()))
         return false;
     std::vector<Pin> pins;
     Bans bans;
@@ -2040,7 +2041,7 @@ bool Refused(RE::Actor *actor, RE::TESForm *form, RE::ExtraDataList *&extra, con
 {
     // Out of the player's service the book waits, kept, and the engine
     // dresses them as it likes until they rejoin (Pins.h).
-    if (!actor->IsPlayerTeammate() || IsOurCast(actor, form->GetFormID()))
+    if (!actor->IsPlayerTeammate() || !IsOnRosterCached(actor->GetFormID()) || IsOurCast(actor, form->GetFormID()))
         return false;
     // A staff a rule is casting holds the hands until it has gone off: a
     // package's cast has the AI out of them (IgnoreCombat), and a hand's

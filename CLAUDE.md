@@ -7,6 +7,7 @@ Read `dev/PLAN.md` first. `dev/RESEARCH.md` has the sourced findings behind it, 
 explicit uncertainty flags. `dev/PRINCIPLES.md` is how code that meets the engine is written here: each rule, the incident that taught it, and where it is applied; read it before writing a feature that touches the game. `dev/MAGIC.md` is how casting works and what does not;
 `dev/COMBAT_AI.md` is the combat AI: how it scores and chooses what to hold and cast (the score, the category order, each caster's gates, dual casting, read from the executable 2026-09-22), the combat style that tunes it, and what we change for a follower's weapons and attack spells: perks and immunities in the score, a held weighted-random pick with a recency penalty, and their spells standing down while a rule waits to cast (built 2026-09-22 on `wip-scoring`, not yet verified in play);
 `dev/PROFILES.md` is how tactics live in the save (format, when, versioning);
+`dev/ROSTER.md` is who the mod manages: the opt-in roster, the hotkey and the Managed followers page, the doors it gates, the keys it files a follower under, and how a save from before it is handed over (built 2026-12-02; the hotkey, the page and the migration seen in play the same day);
 `dev/UNIQUE.md` is how one copy of an item is told from another (the engine's
 unique id, what a pin, a ban and a rule name, what is still to verify);
 `dev/GAME_MODEL.md` is the plan for a model of the engine the item logic can be
@@ -332,7 +333,9 @@ shareable named profiles. Actions to come are in `dev/ACTIONS.md`.
 **Defaults (2026-09-04):** a follower starts with NO rules; both switches start on,
 which is safe because an empty list does nothing. A fresh install changes nothing
 until a rule is written. The Phase 1 "emergency heal" rule above was the hardcoded
-default until then.
+default until then. Since 2026-12-02 the mod also manages nobody until the player puts them on
+the roster (`dev/ROSTER.md`): pins, combat style tuning, the AI's scores and
+training reach only a follower on it, and `manageAll` in the ini turns that off.
 
 ## Where the log is
 

@@ -109,3 +109,31 @@ TEST_CASE("the panel's language, or auto for the game's", "[ini]")
     // Only under its own section.
     REQUIRE(Parse("[Log]\nlanguage = zh-CN\n", notes).language.empty());
 }
+
+TEST_CASE("the roster's hotkey, confirmation and bypass", "[ini]")
+{
+    std::vector<std::string> notes;
+    IniSettings s = Parse("", notes);
+    REQUIRE(s.rosterHotkey == 0x25);
+    REQUIRE_FALSE(s.rosterConfirm);
+    REQUIRE_FALSE(s.rosterManageAll);
+
+    s = Parse("[Roster]\nhotkey = 0x22\nconfirm = true\nmanageAll = yes\n", notes);
+    REQUIRE(s.rosterHotkey == 0x22);
+    REQUIRE(s.rosterConfirm);
+    REQUIRE(s.rosterManageAll);
+    REQUIRE(notes.empty());
+
+    REQUIRE(Parse("[Roster]\nhotkey = 47\n", notes).rosterHotkey == 47);
+    REQUIRE(Parse("[Roster]\nhotkey = 0\n", notes).rosterHotkey == 0);
+
+    s = Parse("[Roster]\nhotkey = K\nconfirm = maybe\n", notes);
+    REQUIRE(s.rosterHotkey == 0x25);
+    REQUIRE_FALSE(s.rosterConfirm);
+    REQUIRE(notes.size() == 2);
+    REQUIRE(notes[0] == "hotkey \"K\" is not a scan code -- using 37");
+    REQUIRE(notes[1] == "confirm \"maybe\" is not true or false -- using false");
+
+    // Only under its own section.
+    REQUIRE(Parse("[Log]\nhotkey = 0x22\n", notes).rosterHotkey == 0x25);
+}

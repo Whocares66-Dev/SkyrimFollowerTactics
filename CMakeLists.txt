@@ -182,6 +182,7 @@ add_library(
     src/core/Profile.cpp
     src/core/Reach.cpp
     src/core/Rows.cpp
+    src/core/Roster.cpp
     src/core/Rule.cpp
     src/core/Sessions.cpp
     src/core/Spells.cpp
@@ -324,6 +325,7 @@ if(FT_BUILD_PLUGIN)
             src/game/Packages.cpp
             src/game/Forms.cpp
             src/game/Profiles.cpp
+            src/game/Roster.cpp
             src/game/Settings.cpp
             src/game/CustomSkillsFramework.cpp
             # The in-game panel (game/ui/UI.h)

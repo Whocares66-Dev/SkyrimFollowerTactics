@@ -321,6 +321,27 @@ void KeepCombatStyle(RE::Actor *actor)
         Sync(actor);
 }
 
+void ReleaseCombatStyle(RE::Actor *actor)
+{
+    auto *npc = actor ? actor->GetActorBase() : nullptr;
+    if (!npc || actor->IsPlayerRef())
+        return;
+    RE::TESCombatStyle *current = npc->combatStyle;
+    if (!IsTunedCopy(current))
+        return;
+    RE::TESCombatStyle *own = OwnStyle(npc);
+    if (!own)
+        return;
+    npc->combatStyle = own;
+    g_lent.erase(npc->GetFormID());
+    // The fight too, where it fights by our copy and not by a package's.
+    if (auto *controller = actor->GetActorRuntimeData().combatController;
+        controller && IsTunedCopy(controller->combatStyle))
+        controller->combatStyle = own;
+    log::styles.info("{}: combat style {:08X} as the record has it (off the roster)", Describe(actor),
+                     own->GetFormID());
+}
+
 void RequestCombatStylesSynced()
 {
     auto *task = SKSE::GetTaskInterface();

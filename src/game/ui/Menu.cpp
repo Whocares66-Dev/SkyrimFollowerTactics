@@ -8,11 +8,13 @@
 
 #include "core/MenuSlots.h"
 #include "game/Log.h"
+#include "game/Roster.h"
 #include "game/Settings.h"
 #include "game/Tactics.h"
 #include "game/Util.h"
 #include "progression/game/Service.h"
 #include <SKSEMenuFramework.h>
+#include <algorithm>
 #include <array>
 #include <cstdio>
 #include <cstring>
@@ -73,8 +75,8 @@ void DrawSlot(std::size_t slot)
         return;
     }
 
-    Im::TextDisabled("%s", Tr("Dismissed. This entry cannot be removed until the menu framework's next "
-                              "release; it is reused if they come back."));
+    Im::TextDisabled("%s", Tr("Dismissed or no longer managed. This entry cannot be removed until the menu "
+                              "framework's next release; it is reused if they come back."));
 }
 
 void DrawSettings()
@@ -188,6 +190,81 @@ void DrawSettings()
 void __stdcall RenderSettings()
 {
     DrawSettings();
+}
+
+// Who the mod manages (game/Roster.h), and how to change it. Render
+// thread: the roster is our own data, behind its own lock, and the
+// nearby test reads the published views, never an actor.
+void DrawManaged()
+{
+    if (RosterBypassed())
+    {
+        Im::TextWrapped("%s", Tr("Every follower is managed: manageAll is on in FollowerTactics.ini."));
+        return;
+    }
+    const std::string key = RosterHotkeyName();
+    if (key.empty())
+        Im::TextWrapped("%s", Tr("No hotkey is set ([Roster] hotkey in FollowerTactics.ini), so followers can only be "
+                                 "removed here."));
+    else
+        Im::TextWrapped("%s", TrFormat("Look at a follower and press {} to add them, or press it again to remove "
+                                       "them.",
+                                       key)
+                                  .c_str());
+    if (RosterLegacy())
+        Im::TextWrapped("%s", Tr("This save was made before the roster: followers with you are added automatically "
+                                 "until you save. Removing one here or with the key keeps them off."));
+    if (const std::size_t pending = RosterPendingCount(); pending > 0)
+    {
+        // No number: one follower can be listed under two keys (tactics and
+        // training), so a count of keys would overstate them.
+        Im::TextWrapped("%s", Tr("Followers from an older save will be added the next time they are with you."));
+        // One dismissed for good would be waited for for ever.
+        if (Im::Button(Tr("Stop waiting for them"), Im::ImVec2(0.0f, 0.0f)))
+            ForgetRosterPending();
+    }
+    Im::Spacing();
+    Im::Separator();
+    Im::Spacing();
+
+    const auto entries = RosterEntries();
+    if (entries.empty())
+    {
+        Im::TextDisabled("%s", Tr("Nobody is managed yet."));
+        return;
+    }
+
+    // The views hold followers away too, marked so: nearby is that mark,
+    // not being in the list.
+    std::vector<ft::ActorId> nearby;
+    for (const auto &view : ObserveFollowers())
+        if (view->nearby)
+            nearby.push_back(view->id);
+
+    for (const RosterEntry &entry : entries)
+    {
+        const ft::ActorId id = RosterReferenceOf(entry.key);
+        const bool here = id != 0 && std::find(nearby.begin(), nearby.end(), id) != nearby.end();
+        Im::AlignTextToFramePadding();
+        Im::Text("%s", entry.name.c_str());
+        Im::SameLine(0.0f, kCellPadX);
+        Im::TextDisabled("%s", here ? Tr("nearby") : Tr("away"));
+        Im::SameLine(0.0f, kCellPadX * 2.0f);
+        if (Im::Button((std::string(Tr("Remove")) + "##" + entry.key).c_str(), Im::ImVec2(0.0f, 0.0f)) &&
+            RemoveFromRosterByKey(entry.key))
+        {
+            // The HUD is the game thread's. Not const: a const capture would
+            // make the lambda's move a copy, which can throw.
+            std::string said = TrFormat("{} is no longer managed by Follower Tactics", entry.name);
+            if (auto *tasks = SKSE::GetTaskInterface())
+                tasks->AddTask([said = std::move(said)] { RE::SendHUDMessage::ShowHUDMessage(said.c_str()); });
+        }
+    }
+}
+
+void __stdcall RenderManaged()
+{
+    DrawManaged();
 }
 
 // The player's page: the sheet's tabs and their tactics, in a tab bar of
@@ -319,6 +396,8 @@ void Install()
 
     SKSEMenuFramework::SetSection("Follower Tactics");
     SKSEMenuFramework::AddSectionItem(Tr("Settings"), RenderSettings);
+    // Who is managed: the roster is opt-in (game/Roster.h).
+    SKSEMenuFramework::AddSectionItem(Tr("Managed followers"), RenderManaged);
     // Before the Followers subsection the tick fills as followers are
     // recruited: an entry cannot be moved once added.
     SKSEMenuFramework::AddSectionItem(Tr("Player"), RenderPlayer);

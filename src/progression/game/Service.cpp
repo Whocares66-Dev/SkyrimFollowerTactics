@@ -12,6 +12,7 @@
 #include "progression/game/ValueView.h"
 
 #include "core/I18n.h"
+#include "game/Roster.h"
 
 #include <algorithm>
 #include <functional>
@@ -914,7 +915,9 @@ void Tick()
     for (RE::Actor *actor : LoadedFollowers())
     {
         const auto key = KeyOf(actor);
-        if (key && !Find(*key) && g_state.settings.autoEnroll && !g_state.settings.released && IsUniqueNpc(actor))
+        // Only those on Follower Tactics' roster (game/Roster.h): opt-in.
+        if (key && !Find(*key) && g_state.settings.autoEnroll && !g_state.settings.released && IsUniqueNpc(actor) &&
+            ft::game::IsOnRoster(actor))
         {
             EnrollActor(actor, *key);
             PublishViews();
@@ -946,6 +949,10 @@ void OnSkillUse(RE::FormID id, Skill skill, float points)
 {
     std::scoped_lock lock(g_mutex);
     if (!g_state.inGame || g_state.settings.released)
+        return;
+    // Taken off the roster: what they learned stays theirs, nothing more is
+    // learned until they are put back on it.
+    if (!ft::game::IsOnRosterCached(id))
         return;
     auto *actor = RE::TESForm::LookupByID<RE::Actor>(id);
     const auto key = KeyOf(actor);
@@ -1098,6 +1105,16 @@ std::vector<CoSaveRecord> SaveRecords()
 {
     std::scoped_lock lock(g_mutex);
     return PackCoSave(g_state.companions, g_state.settings);
+}
+
+std::vector<std::string> CompanionReferenceKeys()
+{
+    std::vector<std::string> out;
+    std::scoped_lock lock(g_mutex);
+    for (const Companion &c : g_state.companions)
+        if (!c.key.Empty())
+            out.push_back(fmt::format("{}-{:X}#ref", c.key.plugin, c.key.local));
+    return out;
 }
 
 void LoadRecords(const std::vector<CoSaveRecord> &records)

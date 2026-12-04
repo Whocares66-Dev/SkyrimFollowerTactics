@@ -2,11 +2,13 @@
 
 #include "core/CoSave.h"
 #include "game/Log.h"
+#include "game/Roster.h"
 #include "game/Settings.h"
 #include "game/Tactics.h"
 #include "game/Util.h"
 #include "progression/core/Serialize.h"
 #include "progression/game/Persistence.h"
+#include "progression/game/Service.h"
 
 #include <string>
 #include <unordered_map>
@@ -50,6 +52,17 @@ void OnSave(SKSE::SerializationInterface *intfc)
     if (!WriteRecord(intfc, ft::kSettingsRecord, ft::PackSettings(ft::WriteSettings(settings))))
         log::profiles.error("could not write the settings to the save");
 
+    // Who is managed: always written, empty or not, since its absence is
+    // what marks a save from before the roster (game/Roster.h).
+    if (WriteRecord(intfc, ft::kRosterRecord, PackRoster()))
+        RosterSaved();
+    else
+        log::profiles.error("could not write the roster to the save -- legacy mode, if on, stays on");
+    // Followers from an older save not seen since: kept until they are.
+    if (const std::string pending = PackRosterPending();
+        !pending.empty() && !WriteRecord(intfc, ft::kRosterPendingRecord, pending))
+        log::profiles.error("could not write the roster's pending followers to the save");
+
     // What the live followers have now, then what the loaded save still
     // holds for the ones away: which and in what order is core's
     // (core/CoSave.h, SavedProfiles::ToWrite, tested).
@@ -84,6 +97,9 @@ void OnLoad(SKSE::SerializationInterface *intfc)
     std::vector<ft::CoSaveRecord> records;
     // Progression's, told apart by type: none of its types is one of ours.
     std::vector<fp::CoSaveRecord> progression;
+    // The roster's, read by game/Roster.cpp; none in a save from before it.
+    std::optional<std::string> roster;
+    std::optional<std::string> rosterPending;
     std::uint32_t type = 0;
     std::uint32_t version = 0;
     std::uint32_t length = 0;
@@ -100,14 +116,33 @@ void OnLoad(SKSE::SerializationInterface *intfc)
             log::profiles.error("co-save record {:08X} is cut short -- skipped", type);
             continue;
         }
-        if (fp::IsProgressionRecord(type))
+        if (type == ft::kRosterRecord)
+            roster = std::move(payload);
+        else if (type == ft::kRosterPendingRecord)
+            rosterPending = std::move(payload);
+        else if (fp::IsProgressionRecord(type))
             progression.push_back({type, version, std::move(payload)});
         else
             records.push_back({type, version, std::move(payload)});
     }
     fp::game::ReadRecords(progression);
-
     ft::CoSaveContents contents = ft::UnpackCoSave(records);
+
+    // Legacy mode only for a save the old build actually ran on: one with
+    // records of ours but no roster. A save the mod never touched starts
+    // opt-in, with nobody managed. Seeded with everyone the old build kept
+    // anything for, near or away: tactics records and the training ledger.
+    std::vector<std::string> legacyKeys;
+    if (!roster)
+    {
+        for (const auto &follower : contents.followers)
+            legacyKeys.push_back(follower.key);
+        for (auto &key : fp::game::CompanionReferenceKeys())
+            legacyKeys.push_back(std::move(key));
+    }
+    LoadRoster(roster ? &*roster : nullptr, rosterPending ? &*rosterPending : nullptr,
+               !records.empty() || !progression.empty(), legacyKeys);
+
     for (const auto &[level, note] : contents.notes)
     {
         if (level == log::Level::Error)
@@ -141,6 +176,7 @@ void OnRevert(SKSE::SerializationInterface *)
     SetSettings(defaults);
     SetEnabled(defaults.tacticsEnabled);
     ForgetSession();
+    RevertRoster();
     fp::game::RevertRecords();
 }
 
