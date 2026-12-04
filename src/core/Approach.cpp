@@ -49,6 +49,8 @@ const char *ToString(ApproachEnd end) noexcept
         return "someone else saw to it";
     case ApproachEnd::TargetGone:
         return "the one it was for is gone";
+    case ApproachEnd::TargetDown:
+        return "the one it was for went down";
     case ApproachEnd::NotNeeded:
         return "no longer needed";
     case ApproachEnd::PotionGone:
@@ -99,6 +101,8 @@ ApproachEnd AdvanceApproach(ApproachState &state, const ApproachSeen &seen, doub
         return ApproachEnd::GiverDown;
     if (!seen.targetPresent)
         return ApproachEnd::TargetGone;
+    if (seen.targetDown)
+        return ApproachEnd::TargetDown;
     if (!seen.potionCarried)
         return ApproachEnd::PotionGone;
     if (seen.givenByAnother)

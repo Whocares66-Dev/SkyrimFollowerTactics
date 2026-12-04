@@ -881,6 +881,12 @@ Verdict GiveAvailability(const Snapshot &snap, ActorId target)
     const ActorView *ally = target != 0 && target != snap.self ? snap.Ally(target) : nullptr;
     if (!ally)
         return Verdict::NoTarget;
+    // Never to someone bleeding out (decided 2026-12-04): a bottle is for
+    // the hurt, and the fallen are another tactic's. Built into the action
+    // rather than left to a rule, since a rule has one condition and could
+    // not say "hurt AND not down".
+    if (ally->traits.Has(StatusKind::BleedingOut))
+        return Verdict::TargetDown;
     const float reach = ally->noWalk ? snap.giveReach : (std::max)(snap.giveReach, snap.approachReach);
     if (ally->distance > reach)
         return Verdict::OutOfReach;
@@ -1448,6 +1454,8 @@ const char *ToString(Verdict v) noexcept
         return N_("someone else is seeing to them");
     case Verdict::BeingHealed:
         return N_("someone is casting a heal at them");
+    case Verdict::TargetDown:
+        return N_("they are bleeding out: a potion is not for the fallen");
     case Verdict::InvalidCondition:
         return N_("invalid condition");
     case Verdict::Queued:
@@ -1514,6 +1522,8 @@ const char *WireName(Verdict v) noexcept
         return "taken";
     case Verdict::BeingHealed:
         return "being-healed";
+    case Verdict::TargetDown:
+        return "target-down";
     case Verdict::InvalidCondition:
         return "invalid-condition";
     case Verdict::Queued:

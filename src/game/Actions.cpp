@@ -109,6 +109,10 @@ ActionResult GiveNow(RE::Actor *giver, RE::AlchemyItem *potion, ft::ActorId targ
     auto *target = targetId ? RE::TESForm::LookupByID<RE::Actor>(targetId) : nullptr;
     if (!target || target == giver || target->IsDead())
         return ActionResult::NoTarget;
+    // Gone down since the rule fired -- on a walk's last step: a bottle
+    // is not for the fallen (core's GiveAvailability).
+    if (const auto *state = target->AsActorState(); state && state->IsBleedingOut())
+        return ActionResult::NoTarget;
     // The snapshot said so a moment ago; the bag is asked again here so a
     // bottle drunk or dropped since is not given for free.
     if (CarriedOf(giver, potion).count <= 0)

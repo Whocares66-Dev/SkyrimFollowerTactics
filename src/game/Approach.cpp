@@ -182,6 +182,7 @@ bool Step(Walk &walk, double now)
     seen.giverKnocked = Knocked(giver);
     seen.givenByAnother = GivenByAnother(walk.giverId, walk.targetId, now);
     seen.targetPresent = target && !target->IsDead() && target->Is3DLoaded();
+    seen.targetDown = target && target->AsActorState() && target->AsActorState()->IsBleedingOut();
     seen.distance = DistanceBetween(giver, target);
     auto *potion = RE::TESForm::LookupByID<RE::AlchemyItem>(walk.potion);
     // What this bottle does, not only health: a Restore Magicka or a

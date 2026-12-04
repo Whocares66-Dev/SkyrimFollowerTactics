@@ -220,6 +220,34 @@ TEST_CASE("an ally the condition matched is the one given to", "[give]")
     REQUIRE(d.actionForm() == 0x102);
 }
 
+TEST_CASE("no potion is given to one of the party who is bleeding out", "[give]")
+{
+    // Decided 2026-12-04: a bottle is for the hurt; the fallen are another
+    // tactic's. Built into the action, since a rule's one condition cannot
+    // say "hurt and not down".
+    Snapshot s = Hurt(100.0f);
+    Ally(s, kLydia, 5.0f, 100.0f).traits.Set(StatusKind::BleedingOut);
+
+    Rule r;
+    r.subject = SubjectKind::Ally;
+    r.predicate = PredicateKind::HealthLowest;
+    r.actionTarget = ActionTargetKind::Ally;
+    r.FirstAction() = Give("Restore Health");
+    RuleSet rs;
+    rs.rules.push_back(r);
+    EvalContext ctx;
+    Trace trace;
+    REQUIRE_FALSE(Evaluate(rs, s, ctx, &trace).Fired());
+    REQUIRE(trace.at(0) == Verdict::TargetDown);
+    REQUIRE(std::string(Explain(Verdict::TargetDown, ActionKind::GiveStrongest)) ==
+            "they are bleeding out: a potion is not for the fallen");
+
+    // Up again: given as before.
+    s.allies.back().traits.status = 0;
+    EvalContext again;
+    REQUIRE(Evaluate(rs, s, again).Fired());
+}
+
 TEST_CASE("a named follower is given to only while they are with the party", "[give]")
 {
     Snapshot s = Hurt(100.0f);

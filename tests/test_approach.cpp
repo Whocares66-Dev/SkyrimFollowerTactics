@@ -102,6 +102,12 @@ TEST_CASE("a walk with nothing left to do ends before it arrives", "[approach]")
     whole.notNeeded = true;
     REQUIRE(AdvanceApproach(state, whole, 1.0, kReach) == ApproachEnd::NotNeeded);
 
+    // Gone down on the way: a bottle is not for the fallen, even at arm's
+    // length, and the giver does not rest for it.
+    ApproachSeen fallen = Walking(50.0f);
+    fallen.targetDown = true;
+    REQUIRE(AdvanceApproach(state, fallen, 1.0, kReach) == ApproachEnd::TargetDown);
+
     ApproachSeen spent = Walking(50.0f);
     spent.potionCarried = false;
     REQUIRE(AdvanceApproach(state, spent, 1.0, kReach) == ApproachEnd::PotionGone);
@@ -110,8 +116,9 @@ TEST_CASE("a walk with nothing left to do ends before it arrives", "[approach]")
     down.giverAble = false;
     REQUIRE(AdvanceApproach(state, down, 1.0, kReach) == ApproachEnd::GiverDown);
 
-    for (const auto end : {ApproachEnd::Arrived, ApproachEnd::TargetGone, ApproachEnd::NotNeeded,
-                           ApproachEnd::PotionGone, ApproachEnd::GiverDown, ApproachEnd::CombatOver})
+    for (const auto end :
+         {ApproachEnd::Arrived, ApproachEnd::TargetGone, ApproachEnd::TargetDown, ApproachEnd::NotNeeded,
+          ApproachEnd::PotionGone, ApproachEnd::GiverDown, ApproachEnd::CombatOver})
         REQUIRE_FALSE(RestsAfter(end));
 }
 
@@ -146,9 +153,10 @@ TEST_CASE("the fight ending lets go of the walk, unless they are there", "[appro
 
 TEST_CASE("every end of a walk says what it was", "[approach]")
 {
-    for (const auto end : {ApproachEnd::None, ApproachEnd::Arrived, ApproachEnd::Timeout, ApproachEnd::Stalled, ApproachEnd::TargetGone,
-                           ApproachEnd::NotNeeded, ApproachEnd::PotionGone, ApproachEnd::GiverDown,
-                           ApproachEnd::CombatOver, ApproachEnd::Abandoned})
+    for (const auto end :
+         {ApproachEnd::None, ApproachEnd::Arrived, ApproachEnd::Timeout, ApproachEnd::Stalled, ApproachEnd::TargetGone,
+          ApproachEnd::TargetDown, ApproachEnd::NotNeeded, ApproachEnd::PotionGone, ApproachEnd::GiverDown,
+          ApproachEnd::CombatOver, ApproachEnd::Abandoned})
         REQUIRE(std::string(ToString(end)) != "?");
 }
 
