@@ -1,5 +1,6 @@
 #include "game/CombatArea.h"
 
+#include "game/Addresses.h"
 #include "game/Log.h"
 #include "game/Util.h"
 
@@ -13,10 +14,11 @@ namespace ft::game
 namespace
 {
 
-// CombatAreaReference, as its 1.5.97 constructor (43261) and the
-// controller's area update (32523) lay it out (Fight With Me's reading;
-// dev/VERSIONS.md). The fields the engine updates -- the centre from the
-// reference every `interval` seconds -- are left to it.
+// CombatAreaReference, as its constructor lays it out: read on 1.6.1170
+// (44462, field for field, 2026-12-04) and on 1.5.97 by Fight With Me
+// (43261, and the controller's area update, 32523; dev/VERSIONS.md). The
+// fields the engine updates -- the centre from the reference every
+// `interval` seconds -- are left to it.
 struct Area
 {
     void *vtable;                     // 00
@@ -65,70 +67,12 @@ State g_state = State::Off;
 bool g_layoutConfirmed = false;
 std::uintptr_t g_referenceVtable = 0;
 std::uintptr_t g_standardVtable = 0;
-// The engine counts every combat object in at its constructor and out at
-// its destructor. Ours never see the constructor, so the count is kept by
-// hand; where it lives is read from the destructor's own decrement.
-std::int32_t *g_liveObjects = nullptr;
-
-bool InSegment(std::uintptr_t address, REL::Segment::Name name)
-{
-    const REL::Segment segment = REL::Module::get().segment(name);
-    return address >= segment.address() && address < segment.address() + segment.size();
-}
-
-// Code is in .text; the count is a global, in .data.
-bool InCode(std::uintptr_t address)
-{
-    return InSegment(address, REL::Segment::textx);
-}
-bool InData(std::uintptr_t address)
-{
-    return InSegment(address, REL::Segment::data);
-}
-
-// The first `lock dec dword [rip+disp32]` (F0 FF 0D) before the first ret.
-std::int32_t *DecrementIn(std::uintptr_t code)
-{
-    const auto *bytes = reinterpret_cast<const std::uint8_t *>(code);
-    for (std::size_t i = 0; i + 7 <= 128; ++i)
-    {
-        if (bytes[i] == 0xC3)
-            break;
-        if (bytes[i] == 0xF0 && bytes[i + 1] == 0xFF && bytes[i + 2] == 0x0D)
-        {
-            std::int32_t disp = 0;
-            std::memcpy(&disp, bytes + i + 3, sizeof(disp));
-            const std::uintptr_t at = code + i + 7 + static_cast<std::intptr_t>(disp);
-            return InData(at) ? reinterpret_cast<std::int32_t *>(at) : nullptr;
-        }
-    }
-    return nullptr;
-}
-
-// In the class's destructor, or in a base destructor it calls (E8 rel32;
-// such a byte can sit inside another instruction, so each candidate is
-// tried, and the caller checks two classes agree).
-std::int32_t *LiveCountOf(std::uintptr_t vtable)
-{
-    const auto destructor = *reinterpret_cast<const std::uintptr_t *>(vtable);
-    if (!InCode(destructor))
-        return nullptr;
-    if (auto *count = DecrementIn(destructor))
-        return count;
-    const auto *bytes = reinterpret_cast<const std::uint8_t *>(destructor);
-    for (std::size_t i = 0; i + 5 <= 96; ++i)
-    {
-        if (bytes[i] != 0xE8)
-            continue;
-        std::int32_t rel = 0;
-        std::memcpy(&rel, bytes + i + 1, sizeof(rel));
-        const std::uintptr_t callee = destructor + i + 5 + static_cast<std::intptr_t>(rel);
-        if (InCode(callee))
-            if (auto *count = DecrementIn(callee))
-                return count;
-    }
-    return nullptr;
-}
+// A combat area is a NiRefObject: its constructor counts it into the
+// engine's total of live NiRefObjects (`lock inc`, 1.6.1170's 44462) and
+// the NiRefObject destructor the area's own calls counts it out (46916).
+// Ours never see the constructor, so the count is kept by hand -- the same
+// global CommonLib names, read in both functions.
+volatile std::uint32_t *g_liveObjects = nullptr;
 
 // Once, whoever asks first: the snapshot's builder or the dispatch.
 std::once_flag g_read;
@@ -148,17 +92,16 @@ void ReadOnce()
         log::actions.warn("combat areas: vtables not found; a give further than a hand's reach waits");
         return;
     }
-    g_liveObjects = LiveCountOf(g_referenceVtable);
-    if (!g_liveObjects || g_liveObjects != LiveCountOf(g_standardVtable))
+    g_liveObjects = RE::NiRefObject::GetTotalObjectCount();
+    if (!g_liveObjects)
     {
-        log::actions.warn("combat areas: the engine's count of combat objects was not found; a give further than a "
+        log::actions.warn("combat areas: the engine's count of live objects was not found; a give further than a "
                           "hand's reach waits");
-        g_liveObjects = nullptr;
         return;
     }
     g_state = State::Ready;
-    log::actions.info("combat areas: ready (object count at +{:X}); a giver walks to whom they give",
-                      reinterpret_cast<std::uintptr_t>(g_liveObjects) - REL::Module::get().base());
+    log::actions.info("combat areas: ready ({}); a giver walks to whom they give",
+                      REL::Module::IsAE() ? "added by the engine's own call" : "added by hand");
 }
 
 // Before the first area is made, the controller's own default area must be
@@ -225,8 +168,27 @@ void Aim(Area &area, RE::TESObjectREFR *centre, float radius)
     area.enabled = true;
 }
 
+// Onto the controller's list, as the engine adds a Hold Position area
+// (1.6.1170's 33259 calls 33280): a plain append and one reference taken,
+// with no lock -- the engine's own call takes none either. On AE that call
+// is made; SE's has not been read (dev/VERSIONS.md), so there the same two
+// steps are done by hand.
+void AddTo(RE::CombatController *controller, Area *area)
+{
+    if (REL::Module::IsAE())
+    {
+        using AddArea = void(RE::CombatController *, Area *);
+        static REL::Relocation<AddArea *> add{addr::kAddCombatArea};
+        add(controller, area);
+        return;
+    }
+    controller->GetRuntimeData().areas.push_back(reinterpret_cast<RE::CombatAreaStandard *>(area));
+    std::atomic_ref<std::uint32_t>(area->refCount).fetch_add(1);
+}
+
 // What the constructor does, field by field. The controller's list holds
-// the one reference to it, and frees it with itself.
+// the one reference to it, and frees it with itself: the destructor gives
+// the memory back to the engine's heap, where RE::malloc took it.
 Area *Make(RE::CombatController *controller, RE::TESObjectREFR *centre, float radius)
 {
     auto *area = static_cast<Area *>(RE::malloc(sizeof(Area)));
@@ -234,14 +196,14 @@ Area *Make(RE::CombatController *controller, RE::TESObjectREFR *centre, float ra
         return nullptr;
     std::memset(area, 0, sizeof(Area));
     area->vtable = reinterpret_cast<void *>(g_referenceVtable);
-    std::atomic_ref<std::int32_t>(*g_liveObjects).fetch_add(1);
+    SKSE::stl::atomic_ref live{*g_liveObjects};
+    ++live;
     area->controller = controller;
     area->owner = &g_ours;
     area->interval = 0.25f;
     area->valid = true;
     Aim(*area, centre, radius);
-    controller->GetRuntimeData().areas.push_back(reinterpret_cast<RE::CombatAreaStandard *>(area));
-    std::atomic_ref<std::uint32_t>(area->refCount).fetch_add(1);
+    AddTo(controller, area);
     return area;
 }
 

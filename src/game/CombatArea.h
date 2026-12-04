@@ -33,7 +33,7 @@ namespace ft::game
 {
 
 // Whether areas can be made at all on this runtime: the vtables were found
-// and the engine's count of live combat objects was located.
+// and the engine's count of live NiRefObjects, which an area is, located.
 [[nodiscard]] bool CombatAreasAvailable();
 
 // Draw `actor` to within `radius` of `centre`: our area on their combat
