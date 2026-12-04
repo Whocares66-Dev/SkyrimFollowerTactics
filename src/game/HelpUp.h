@@ -26,8 +26,10 @@ namespace ft::game
 // follower's traits, are to set it.
 [[nodiscard]] const ft::HelpUpStyle &CurrentHelpUpStyle();
 
-// Begin an attempt: `helper` raising `target`. Requested, or why not.
-[[nodiscard]] ActionResult RequestHelpUp(RE::Actor *helper, RE::Actor *target, int ruleIndex,
+// Begin an attempt: `helper` raising `target`; with `run`, drawn over to
+// them first when further than the reach (Run to help up). Requested, or
+// why not: CannotReach for a run with no way to draw them.
+[[nodiscard]] ActionResult RequestHelpUp(RE::Actor *helper, RE::Actor *target, bool run, int ruleIndex,
                                          std::string_view ruleName);
 
 // An attempt of theirs under way: their other rules wait (Tactics.cpp,

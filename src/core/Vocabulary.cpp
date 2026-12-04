@@ -129,7 +129,7 @@ constexpr std::array<Entry<ActionTargetKind>, 7> kActionTargets{{
     {ActionTargetKind::Corpse, "corpse", N_("Corpse")},
 }};
 
-constexpr std::array<Entry<ActionKind>, 38> kActions{{
+constexpr std::array<Entry<ActionKind>, 39> kActions{{
     // The consumable slugs name the SELECTION POLICY, not just the item
     // type, because that is part of the behaviour a profile is asking for:
     // "drink-weakest" -- don't burn a strong potion on a scratch -- beside
@@ -172,6 +172,7 @@ constexpr std::array<Entry<ActionKind>, 38> kActions{{
     {ActionKind::GiveWeakest, "give-weakest", N_("Give weakest potion")},
     {ActionKind::GivePotion, "give-potion", N_("Give potion")},
     {ActionKind::HelpUp, "help-up", N_("Help up")},
+    {ActionKind::RunToHelpUp, "run-to-help-up", N_("Run to help up")},
 }};
 
 // The hand an equip rule names. Both is one value, not two flags, on the
@@ -692,6 +693,9 @@ std::string_view Describe(ActionKind v) noexcept
     case ActionKind::GiveWeakest:
     case ActionKind::GivePotion:
         return Tr("Handed over when close enough; the one given to takes it at once.");
+    case ActionKind::RunToHelpUp:
+        return Tr("Runs over to them through the fight, then raises them from bleedout with 30% of their health. "
+                  "Costs some stamina; once a fight each.");
     case ActionKind::HelpUp:
         return Tr("Raises them from bleedout when a step or two away, with 30% of their health. Costs some stamina; "
                   "once a fight each.");

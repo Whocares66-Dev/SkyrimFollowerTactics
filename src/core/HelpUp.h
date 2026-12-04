@@ -13,6 +13,8 @@
 // engine's own value, so a stamina overhaul's exhaustion comes along with
 // it. Once a fight per one raised. No Skyrim.
 
+#include "Approach.h"
+
 #include <cstdint>
 
 namespace ft
@@ -58,6 +60,7 @@ enum class HelpUpEnd : std::uint8_t
     TargetGone, // the fallen is dead or unloaded
     HelperDown, // the helper is bleeding out, dead or unloaded
     Timeout,    // not a clear moment by them in the time allowed
+    Unreached,  // run over to them, and not there in time or not getting closer
     CombatOver, // the fight ended; the engine stands them up itself
     Abandoned   // the save or a load ended it
 };
@@ -73,6 +76,12 @@ struct HelpUpState
     double deadline{0.0};
     double heldSince{0.0};         // since when they have stayed by them, not knocked about
     double outOfCombatSince{-1.0}; // the helper first seen out of the fight; -1 while in it
+    // Run to help up, from further than the reach: the walk over first, as
+    // a give's (core/Approach.h -- its time by the distance, its stall, its
+    // clocks standing still while knocked about), and the moment by them
+    // once within reach.
+    bool walking{false};
+    ApproachState walk{};
     // What broke the moment by them, for the log: how many times a clear
     // stretch was ended by a knock, and by a step out of reach. A knock
     // that lasts several ticks is one.
@@ -81,7 +90,11 @@ struct HelpUpState
     bool clear{true}; // the last step was a clear one
 };
 
-[[nodiscard]] HelpUpState BeginHelpUp(double now, const HelpUpStyle &style) noexcept;
+// An attempt begun `distance` from the fallen. `maxWalkSeconds` bounds a
+// walk over (ApproachStyle::maxSeconds); a walk there is only for Run to
+// help up, and only from further than the reach.
+[[nodiscard]] HelpUpState BeginHelpUp(double now, const HelpUpStyle &style, float distance = 0.0f, bool run = false,
+                                      double maxWalkSeconds = kApproachMaxSeconds) noexcept;
 
 // What the game reads each tick while an attempt lasts.
 struct HelpUpSeen

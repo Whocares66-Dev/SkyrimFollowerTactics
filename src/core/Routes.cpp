@@ -34,6 +34,7 @@ Route RouteOf(ActionKind kind, Performer performer) noexcept
         // to a follower is no rule they would write.
         return player ? Route::None : Route::Give;
     case ActionKind::HelpUp:
+    case ActionKind::RunToHelpUp:
         // A follower's, as a give is: the player raises a follower by their
         // own hand, not by a rule.
         return player ? Route::None : Route::HelpUp;

@@ -796,14 +796,17 @@ bool ActionItems(ft::Rule &rule, ft::Action &act, ft::ActionTargetKind target, s
     // Raising them from bleedout, beside the potion and set apart from it:
     // a bottle is for the hurt, this for the fallen. Nothing to choose, so
     // an item of its own; IsActionValidFor keeps it to the allies.
-    if (valid(ft::ActionKind::HelpUp))
+    // Help up within a step or two; Run to help up from further.
+    for (const auto kind : {ft::ActionKind::HelpUp, ft::ActionKind::RunToHelpUp})
     {
+        if (!valid(kind))
+            continue;
         if (!enter(1))
             return true;
-        const bool selected = here && act.kind == ft::ActionKind::HelpUp;
-        if (CascadeItem(std::string(ft::DisplayName(ft::ActionKind::HelpUp)).c_str(), selected))
+        const bool selected = here && act.kind == kind;
+        if (CascadeItem(std::string(ft::DisplayName(kind)).c_str(), selected))
         {
-            act.kind = ft::ActionKind::HelpUp;
+            act.kind = kind;
             act.form = 0;
             act.hand = Hand::None;
             choose();

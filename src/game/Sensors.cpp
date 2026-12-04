@@ -504,6 +504,10 @@ ft::Snapshot BuildSnapshot(RE::Actor *actor, double now, const std::vector<std::
     {
         const ft::HelpUpStyle &help = CurrentHelpUpStyle();
         s.helpUpReach = help.reach;
+        // Run to help up goes as far as a give walks, where the follower
+        // can be drawn at all (game/CombatArea.h).
+        if (CombatAreasAvailable())
+            s.helpUpRunReach = CurrentSettings().approach.reach;
         s.helpUpStaminaCost = help.staminaCost * ReadStat(actor, RE::ActorValue::kStamina).max;
         s.helpUpResting = HelpUpResting(actor, TacticsSeconds());
     }

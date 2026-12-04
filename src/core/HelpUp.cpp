@@ -35,6 +35,8 @@ const char *ToString(HelpUpEnd end) noexcept
         return "the helper is down";
     case HelpUpEnd::Timeout:
         return "no clear moment by them in time";
+    case HelpUpEnd::Unreached:
+        return "could not get to them";
     case HelpUpEnd::CombatOver:
         return "the fight is over";
     case HelpUpEnd::Abandoned:
@@ -45,15 +47,20 @@ const char *ToString(HelpUpEnd end) noexcept
 
 bool RestsAfter(HelpUpEnd end) noexcept
 {
-    return end == HelpUpEnd::Timeout;
+    return end == HelpUpEnd::Timeout || end == HelpUpEnd::Unreached;
 }
 
-HelpUpState BeginHelpUp(double now, const HelpUpStyle &style) noexcept
+HelpUpState BeginHelpUp(double now, const HelpUpStyle &style, float distance, bool run, double maxWalkSeconds) noexcept
 {
     HelpUpState state;
     state.startedAt = now;
     state.deadline = now + (std::max)(style.maxSeconds, style.holdSeconds);
     state.heldSince = now;
+    if (run && distance > style.reach)
+    {
+        state.walking = true;
+        state.walk = BeginApproach(now, distance, maxWalkSeconds);
+    }
     return state;
 }
 
@@ -65,6 +72,32 @@ HelpUpEnd AdvanceHelpUp(HelpUpState &state, const HelpUpSeen &seen, double now, 
         return HelpUpEnd::TargetGone;
     if (!seen.targetDown)
         return HelpUpEnd::AlreadyUp;
+
+    // Running over: a give's walk, ended on arrival within reach, when the
+    // moment by them begins -- its own time allowed counted from there.
+    if (state.walking)
+    {
+        ApproachSeen walking;
+        walking.distance = seen.distance;
+        walking.giverInCombat = seen.helperInCombat;
+        walking.giverKnocked = seen.helperKnocked;
+        switch (AdvanceApproach(state.walk, walking, now, style.reach))
+        {
+        case ApproachEnd::None:
+            return HelpUpEnd::None;
+        case ApproachEnd::Arrived:
+            state.walking = false;
+            state.clear = true;
+            state.deadline = now + (std::max)(style.maxSeconds, style.holdSeconds);
+            state.heldSince = now;
+            state.outOfCombatSince = -1.0;
+            return HelpUpEnd::None;
+        case ApproachEnd::CombatOver:
+            return HelpUpEnd::CombatOver;
+        default:
+            return HelpUpEnd::Unreached;
+        }
+    }
 
     // The engine says "out of combat" for a moment and back again; the
     // attempt outlasts a blink of it, as a walk does.

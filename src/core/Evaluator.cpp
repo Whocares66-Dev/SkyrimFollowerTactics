@@ -904,7 +904,7 @@ Verdict GiveAvailability(const Snapshot &snap, ActorId target)
 // heal at them, the helper resting after an attempt given up, too far, too
 // tired. Whether the moment by them goes undisturbed is the game's to
 // see, after it fires.
-Verdict HelpUpAvailability(const Snapshot &snap, ActorId target)
+Verdict HelpUpAvailability(ActionKind kind, const Snapshot &snap, ActorId target)
 {
     const ActorView *ally = target != 0 && target != snap.self ? snap.Ally(target) : nullptr;
     if (!ally)
@@ -921,7 +921,10 @@ Verdict HelpUpAvailability(const Snapshot &snap, ActorId target)
         return Verdict::BeingHealed;
     if (snap.helpUpResting)
         return Verdict::HelpUpResting;
-    if (snap.helpUpReach <= 0.0f || ally->distance > snap.helpUpReach)
+    // Help up only within a step or two; Run to help up as far as the
+    // follower can be drawn through the fight.
+    const float reach = RunsToHelp(kind) ? (std::max)(snap.helpUpReach, snap.helpUpRunReach) : snap.helpUpReach;
+    if (reach <= 0.0f || ally->distance > reach)
         return Verdict::OutOfReach;
     if (snap.stamina.current < snap.helpUpStaminaCost)
         return Verdict::TooTired;
@@ -982,7 +985,7 @@ Verdict Availability(const Action &a, const Snapshot &snap, const EvalContext &c
     else if (IsGive(a.kind))
         gate = GiveAvailability(snap, target);
     else if (IsHelpUp(a.kind))
-        gate = HelpUpAvailability(snap, target);
+        gate = HelpUpAvailability(a.kind, snap, target);
     if (gate != Verdict::Fired)
         return gate;
 

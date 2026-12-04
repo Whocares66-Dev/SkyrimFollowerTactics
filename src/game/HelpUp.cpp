@@ -5,6 +5,7 @@
 #include "game/CombatArea.h"
 #include "game/Log.h"
 #include "game/Sensors.h"
+#include "game/Settings.h"
 #include "game/Util.h"
 
 #include <algorithm>
@@ -242,7 +243,7 @@ const ft::HelpUpStyle &CurrentHelpUpStyle()
     return style;
 }
 
-ActionResult RequestHelpUp(RE::Actor *helper, RE::Actor *target, int ruleIndex, std::string_view ruleName)
+ActionResult RequestHelpUp(RE::Actor *helper, RE::Actor *target, bool run, int ruleIndex, std::string_view ruleName)
 {
     if (!helper || !target || helper == target)
         return ActionResult::NoTarget;
@@ -257,20 +258,27 @@ ActionResult RequestHelpUp(RE::Actor *helper, RE::Actor *target, int ruleIndex, 
     attempt.helperId = helper->GetFormID();
     attempt.targetId = target->GetFormID();
     const double now = TacticsSeconds();
-    attempt.state = ft::BeginHelpUp(now, CurrentHelpUpStyle());
     attempt.lastDistance = DistanceBetween(helper, target);
+    attempt.state =
+        ft::BeginHelpUp(now, CurrentHelpUpStyle(), attempt.lastDistance, run, CurrentSettings().approach.maxSeconds);
     attempt.ruleIndex = ruleIndex;
     attempt.ruleName = ruleName;
-    // Held by them while the moment lasts. Without combat areas here the
-    // attempt goes on all the same: the fallen was within reach already,
-    // and only a step too far restarts the moment.
+    // Held by them while the moment lasts, and for Run to help up drawn
+    // over to them first: the same area, centred on them and following
+    // them. Without combat areas here a help up within reach goes on all
+    // the same -- only a step too far restarts the moment -- but a run has
+    // no way over.
     const bool held = DrawInCombat(helper, target, kHoldRadius);
+    if (attempt.state.walking && !held)
+        return ActionResult::CannotReach;
     log::actions.event(log::Level::Info, "help.begin", helper,
                        {{"toFormId", log::Id(attempt.targetId)},
                         {"toName", log::NameOf(target)},
                         {"distance", static_cast<double>(attempt.lastDistance)},
+                        {"run", attempt.state.walking},
                         {"held", held}},
-                       "{} helps {} up from {:.0f} away{}", Describe(helper), Describe(target), attempt.lastDistance,
+                       "{} {} {} up from {:.0f} away{}", Describe(helper),
+                       attempt.state.walking ? "runs over to help" : "helps", Describe(target), attempt.lastDistance,
                        held ? "" : " (no area to hold them there)");
     PresentHelpUpBegin(helper, target);
     g_attempts.push_back(std::move(attempt));

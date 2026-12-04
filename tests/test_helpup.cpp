@@ -35,24 +35,24 @@ Snapshot Fallen(float distance = 120.0f)
     return s;
 }
 
-RuleSet HelpUpTheLowest()
+RuleSet HelpUpTheLowest(ActionKind kind = ActionKind::HelpUp)
 {
     Rule r;
     r.subject = SubjectKind::Ally;
     r.predicate = PredicateKind::HealthLowest;
     r.actionTarget = ActionTargetKind::Ally;
-    r.FirstAction().kind = ActionKind::HelpUp;
+    r.FirstAction().kind = kind;
     r.label = "help up";
     RuleSet rs;
     rs.rules.push_back(r);
     return rs;
 }
 
-Verdict Why(const Snapshot &s)
+Verdict Why(const Snapshot &s, ActionKind kind = ActionKind::HelpUp)
 {
     EvalContext ctx;
     Trace trace;
-    const auto d = Evaluate(HelpUpTheLowest(), s, ctx, &trace);
+    const auto d = Evaluate(HelpUpTheLowest(kind), s, ctx, &trace);
     return d.Fired() ? Verdict::Fired : trace.at(0);
 }
 
@@ -266,6 +266,85 @@ TEST_CASE("the help up tuning is held to its ranges", "[helpup]")
     REQUIRE(held.raiseHealth == HelpUpStyle::kRaiseMin);
     REQUIRE(HelpUpStyle{}.Clamped() == HelpUpStyle{});
 }
+
+TEST_CASE("run to help up is help up that goes over to them first", "[helpup]")
+{
+    const auto kind = ActionKind::RunToHelpUp;
+    REQUIRE(IsHelpUp(kind));
+    REQUIRE(RunsToHelp(kind));
+    REQUIRE_FALSE(RunsToHelp(ActionKind::HelpUp));
+    REQUIRE(IsActionValidFor(ActionTargetKind::Ally, kind));
+    REQUIRE(IsActionValidFor(ActionTargetKind::Follower, kind));
+    REQUIRE_FALSE(IsActionValidFor(ActionTargetKind::Player, kind));
+    REQUIRE_FALSE(IsActionValidFor(ActionTargetKind::Self, kind));
+    REQUIRE(RouteOf(kind, Performer::Follower) == Route::HelpUp);
+    REQUIRE(RouteOf(kind, Performer::Player) == Route::None);
+    const auto parsed = ActionFromWireName(WireName(kind));
+    REQUIRE(parsed.has_value());
+    REQUIRE(*parsed == kind);
+}
+
+TEST_CASE("run to help up fires as far as the follower can be drawn; help up does not", "[helpup]")
+{
+    Snapshot s = Fallen(800.0f);
+    s.helpUpRunReach = 1536.0f;
+    REQUIRE(Why(s, ActionKind::RunToHelpUp) == Verdict::Fired);
+    REQUIRE(Why(s, ActionKind::HelpUp) == Verdict::OutOfReach);
+
+    // Beyond the walk's reach, or where no one can be drawn: it waits.
+    Snapshot far = Fallen(1600.0f);
+    far.helpUpRunReach = 1536.0f;
+    REQUIRE(Why(far, ActionKind::RunToHelpUp) == Verdict::OutOfReach);
+    Snapshot undrawn = Fallen(800.0f);
+    undrawn.helpUpRunReach = 0.0f;
+    REQUIRE(Why(undrawn, ActionKind::RunToHelpUp) == Verdict::OutOfReach);
+    // Close by, it is help up as it stands.
+    Snapshot near = Fallen(120.0f);
+    REQUIRE(Why(near, ActionKind::RunToHelpUp) == Verdict::Fired);
+}
+
+TEST_CASE("running over, the moment by them begins on arrival", "[helpup]")
+{
+    HelpUpState state = BeginHelpUp(0.0, kStyle, 800.0f, true);
+    REQUIRE(state.walking);
+    // Closing in: still walking, whatever the moment's clock would say.
+    REQUIRE(AdvanceHelpUp(state, ByThem(600.0f), 1.0, kStyle) == HelpUpEnd::None);
+    REQUIRE(AdvanceHelpUp(state, ByThem(400.0f), 2.0, kStyle) == HelpUpEnd::None);
+    REQUIRE(state.walking);
+    // Within reach: the walk is over and the moment starts here.
+    REQUIRE(AdvanceHelpUp(state, ByThem(150.0f), 3.0, kStyle) == HelpUpEnd::None);
+    REQUIRE_FALSE(state.walking);
+    REQUIRE(state.deadline == 3.0 + kStyle.maxSeconds);
+    REQUIRE(AdvanceHelpUp(state, ByThem(), 4.4, kStyle) == HelpUpEnd::None);
+    REQUIRE(AdvanceHelpUp(state, ByThem(), 4.6, kStyle) == HelpUpEnd::Raised);
+}
+
+TEST_CASE("a run that gets no closer is given up, and rested after", "[helpup]")
+{
+    HelpUpState state = BeginHelpUp(0.0, kStyle, 800.0f, true);
+    HelpUpEnd end = HelpUpEnd::None;
+    int step = 0;
+    for (; step <= 40 && end == HelpUpEnd::None; ++step)
+        end = AdvanceHelpUp(state, ByThem(790.0f), step * 0.5, kStyle);
+    const double t = step * 0.5;
+    REQUIRE(end == HelpUpEnd::Unreached);
+    REQUIRE(t - 0.5 <= kStallSeconds + 0.5);
+    REQUIRE(RestsAfter(HelpUpEnd::Unreached));
+    REQUIRE(std::string(ToString(HelpUpEnd::Unreached)) != "?");
+
+    // The fallen up on the way: over at once, without a rest.
+    HelpUpState up = BeginHelpUp(0.0, kStyle, 800.0f, true);
+    HelpUpSeen stood = ByThem(600.0f);
+    stood.targetDown = false;
+    REQUIRE(AdvanceHelpUp(up, stood, 1.0, kStyle) == HelpUpEnd::AlreadyUp);
+}
+
+TEST_CASE("help up, or a run begun within reach, walks nowhere", "[helpup]")
+{
+    REQUIRE_FALSE(BeginHelpUp(0.0, kStyle, 800.0f, false).walking);
+    REQUIRE_FALSE(BeginHelpUp(0.0, kStyle, 150.0f, true).walking);
+}
+
 TEST_CASE("what broke the moment is counted once per break", "[helpup]")
 {
     HelpUpState state = BeginHelpUp(0.0, kStyle);

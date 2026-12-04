@@ -91,7 +91,12 @@ bool IsConsume(ActionKind action) noexcept
 
 bool IsHelpUp(ActionKind action) noexcept
 {
-    return action == ActionKind::HelpUp;
+    return action == ActionKind::HelpUp || action == ActionKind::RunToHelpUp;
+}
+
+bool RunsToHelp(ActionKind action) noexcept
+{
+    return action == ActionKind::RunToHelpUp;
 }
 
 bool IsGive(ActionKind action) noexcept
@@ -284,6 +289,7 @@ bool IsActionValidFor(ActionTargetKind target, ActionKind action) noexcept
         return target == ActionTargetKind::Player || target == ActionTargetKind::Ally ||
                target == ActionTargetKind::Follower;
     case ActionKind::HelpUp:
+    case ActionKind::RunToHelpUp:
         // One of the party who can bleed out: the ally the condition
         // matched, a named follower. Not the player, who in the vanilla
         // game does not bleed out but dies; not oneself.

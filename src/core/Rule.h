@@ -352,6 +352,10 @@ enum class ActionKind : std::uint8_t
     // health, and the helper pays in stamina and in a moment by them. Once
     // a fight per one raised.
     HelpUp,
+    // Run to help up: the same, from further -- the helper is drawn over to
+    // them through the fight, as a give walks (core/Approach.h), within the
+    // walk's reach, and helps them up on arrival.
+    RunToHelpUp,
     // No "stop fighting", "flee" or "hold position": the combat AI decides
     // whether it respects a pushed package, and a rule that may or may not
     // be obeyed is worse than none (removed 2026-09-04).
@@ -367,8 +371,11 @@ enum class ActionKind : std::uint8_t
 // every question a consume asks of the follower is asked of the one given
 // to instead (Evaluator.cpp). Potions only.
 [[nodiscard]] bool IsGive(ActionKind action) noexcept;
-// Help up: raising one of the party from bleedout (core/HelpUp.h).
+// Help up, and Run to help up: raising one of the party from bleedout
+// (core/HelpUp.h).
 [[nodiscard]] bool IsHelpUp(ActionKind action) noexcept;
+// Run to help up: the one that goes over to them first.
+[[nodiscard]] bool RunsToHelp(ActionKind action) noexcept;
 // The eight that choose by an effect: the strongest or weakest potion,
 // food, ingredient or poison carried with Action::effect.
 [[nodiscard]] bool IsPolicy(ActionKind action) noexcept;

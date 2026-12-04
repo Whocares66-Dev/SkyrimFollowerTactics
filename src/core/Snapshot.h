@@ -936,6 +936,9 @@ struct Snapshot
     // stamina a raise costs them, in points; and whether they are fighting
     // on for a while after an attempt given up.
     float helpUpReach{0.0f};
+    // How far Run to help up goes over to them: the walk's reach, zero
+    // where this follower cannot be drawn (game/CombatArea.h).
+    float helpUpRunReach{0.0f};
     float helpUpStaminaCost{0.0f};
     bool helpUpResting{false};
     static constexpr float kDefaultApproachReach = 1536.0f;
