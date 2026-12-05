@@ -199,7 +199,7 @@ bool TargetAvailable(const ft::Rule &rule, const FollowerView &view)
 // through the fight it is written for. The words are the panel's where a
 // player would read them most; the rest are the verdict's own,
 // capitalised.
-std::string UnavailableText(ft::Verdict verdict, ft::ActionKind kind)
+std::string UnavailableText(ft::Verdict verdict, ft::ActionKind kind, bool givingPotion, bool helpingUp)
 {
     switch (verdict)
     {
@@ -216,7 +216,11 @@ std::string UnavailableText(ft::Verdict verdict, ft::ActionKind kind)
     case ft::Verdict::Casting:
         return Tr("Already casting a spell");
     case ft::Verdict::Busy:
-        return Tr("A cast from another rule is still in progress");
+        // Busy is anything of ours in flight; a potion on its way is the one
+        // that lasts long enough to be read.
+        if (helpingUp)
+            return Tr("Helping someone up");
+        return givingPotion ? Tr("Handing a potion over") : Tr("A cast from another rule is still in progress");
     case ft::Verdict::CannotDualCast:
         return Tr("Cannot dual cast that spell");
     case ft::Verdict::AboveSkill:
@@ -649,6 +653,24 @@ bool ActionItems(ft::Rule &rule, ft::Action &act, ft::ActionTargetKind target, s
         }
     }
 
+    // Drawing the enemies near onto oneself: under Self, in a fight, a
+    // follower's (core/Taunt.h). Nothing to choose, so an item of its own.
+    if (valid(ft::ActionKind::Taunt))
+    {
+        if (!enter(0))
+            return true;
+        const bool selected = here && act.kind == ft::ActionKind::Taunt;
+        if (CascadeItem(std::string(ft::DisplayName(ft::ActionKind::Taunt)).c_str(), selected))
+        {
+            act.kind = ft::ActionKind::Taunt;
+            act.form = 0;
+            act.hand = Hand::None;
+            choose();
+        }
+        if (Im::IsItemHovered(0))
+            Tooltip(ft::Describe(ft::ActionKind::Taunt));
+    }
+
     // Strongest and Weakest for a kind of bottle, each a submenu of the
     // effects the carried ones have -- the known effects in their groups,
     // a divider between, the rest by name at the end -- so a follower with
@@ -770,6 +792,42 @@ bool ActionItems(ft::Rule &rule, ft::Action &act, ft::ActionTargetKind target, s
                          ft::ActionKind::EatWeakestIngredient, ft::ActionKind::EatIngredient);
                 Im::EndMenu();
             }
+        }
+    }
+
+    // What is handed over: a potion of one's own, to the one this heading
+    // names -- the player, a follower, the ally the condition matched --
+    // chosen as a drink is, by its effect or by name. Never under Self,
+    // which drinks; IsActionValidFor keeps it to the party.
+    if (valid(ft::ActionKind::GiveStrongest) && carried(ft::ConsumableKind::Potion))
+    {
+        if (!enter(1))
+            return true;
+        if (BeginCascade(Tr("Give potion")))
+        {
+            byEffect(ft::ConsumableKind::Potion, ft::ActionKind::GiveStrongest, ft::ActionKind::GiveWeakest,
+                     ft::ActionKind::GivePotion);
+            Im::EndMenu();
+        }
+    }
+
+    // Raising them from bleedout, beside the potion and set apart from it:
+    // a bottle is for the hurt, this for the fallen. Nothing to choose, so
+    // an item of its own; IsActionValidFor keeps it to the allies.
+    // Help up within a step or two; Run to help up from further.
+    for (const auto kind : {ft::ActionKind::HelpUp, ft::ActionKind::RunToHelpUp})
+    {
+        if (!valid(kind))
+            continue;
+        if (!enter(1))
+            return true;
+        const bool selected = here && act.kind == kind;
+        if (CascadeItem(std::string(ft::DisplayName(kind)).c_str(), selected))
+        {
+            act.kind = kind;
+            act.form = 0;
+            act.hand = Hand::None;
+            choose();
         }
     }
 
@@ -936,7 +994,8 @@ Greyed WhyGreyed(const ft::Rule &rule, const FollowerView &view, std::size_t rul
     std::string first;
     for (std::size_t a = 0; a < rule.actions.size(); ++a)
     {
-        const std::string why = UnavailableText(VerdictAt(view, ruleIndex, a), rule.actions[a].kind);
+        const std::string why =
+            UnavailableText(VerdictAt(view, ruleIndex, a), rule.actions[a].kind, view.givingPotion, view.helpingUp);
         if (why.empty())
             return {};
         if (first.empty())
@@ -951,6 +1010,15 @@ std::string ActionText(const ft::Action &act, const FollowerView &view)
 
     // A policy names its effect: "Strongest Health potion", "Weakest Resist
     // Fire potion", "Strongest Fear poison".
+    // A potion handed over says so, or it would read as one drunk.
+    if (ft::IsGive(act.kind) && ft::IsPolicy(act.kind))
+    {
+        const bool strongest = ft::IsStrongest(act.kind);
+        if (act.effect.empty())
+            return strongest ? Tr("Give strongest buff potion") : Tr("Give weakest buff potion");
+        const std::string_view effect = ft::EffectLabel(act.effect);
+        return strongest ? TrFormat("Give strongest {} potion", effect) : TrFormat("Give weakest {} potion", effect);
+    }
     if (ft::IsPolicy(act.kind))
     {
         const auto kind = ft::ConsumableOf(act.kind);
@@ -993,6 +1061,7 @@ std::string ActionText(const ft::Action &act, const FollowerView &view)
             return base + "...";
         const auto verb = [&](const std::string &name) {
             return act.kind == ft::ActionKind::DrinkPotion     ? TrFormat("Drink {}", name)
+                   : act.kind == ft::ActionKind::GivePotion    ? TrFormat("Give {}", name)
                    : act.kind == ft::ActionKind::ApplyPoison   ? TrFormat("Apply {}", name)
                    : act.kind == ft::ActionKind::ChargeSoulGem ? TrFormat("Charge with {}", name)
                                                                : TrFormat("Eat {}", name);
@@ -1069,7 +1138,7 @@ bool ActionMenu(const char *id, ft::Action &act, const FollowerView &view, ft::M
     // The colour is pushed round the cell alone, so the menu it opens reads
     // as usual; `setAside` greys it with the rest of a row set aside for
     // its condition.
-    const std::string now = UnavailableText(verdict, act.kind);
+    const std::string now = UnavailableText(verdict, act.kind, view.givingPotion, view.helpingUp);
     const std::string reason = !TargetAvailable(rule, view)  ? kFollowerAway
                                : !ActionAvailable(act, view) ? kNotAvailable
                                                              : now;

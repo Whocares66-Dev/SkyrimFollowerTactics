@@ -17,9 +17,36 @@
 #include "SKSE/Version.h"
 
 #include <cstddef>
+#include <cstdint>
 
 namespace ft::game::addr
 {
+
+// CombatController's add-an-area: appends to the controller's list of
+// combat areas and takes one reference, with no lock. What the engine
+// calls after building a Hold Position area (33259 on AE) and the
+// controller's default one (33214); CombatArea.cpp adds ours through it.
+// Read on 1.6.1170 only (2026-12-04): SE's ID is not known yet, so it is
+// 0 here and asked for on AE alone; SE appends by hand (dev/VERSIONS.md).
+inline constexpr REL::RelocationID kAddCombatArea{0, 33280};
+
+// An enemy's target selector, the engine's standard one
+// (CombatTargetSelectorStandard; Taunt.cpp, dev/ACTIONS.md 10). Read on
+// 1.6.1170 only (2026-12-04): its SelectTarget (slot 6, 47191) keeps its
+// own pick at +18, the AI clock (AITimer::QTimer) when it chose at +28,
+// and how long it holds that pick before scoring again at +2C (3 s after a
+// new pick, 1 s after the same); +10 is its controller. The controller's
+// UpdateTarget (33236) asks the first selector of its list whose flags
+// (+20) have bit 0 and not bit 1, and when the answer differs from its
+// target, sets it through its own SetTarget (33235). SE's layout is not
+// read, so a taunt is offered on AE alone (Tactics.cpp).
+inline constexpr std::ptrdiff_t kSelectorController = 0x10;
+inline constexpr std::ptrdiff_t kSelectorTarget = 0x18;
+inline constexpr std::ptrdiff_t kSelectorFlags = 0x20;
+inline constexpr std::ptrdiff_t kSelectorChosenAt = 0x28;
+inline constexpr std::ptrdiff_t kSelectorHold = 0x2C;
+inline constexpr std::uint32_t kSelectorEnabled = 0x1u; // bit 0
+inline constexpr std::uint32_t kSelectorSkipped = 0x2u; // bit 1
 
 // TESPackage::CreatePackage(PACKAGE_TYPE): the engine's own factory for a
 // runtime package record (dev/MAGIC.md "Forms at runtime").

@@ -13,8 +13,13 @@ double MinimumCooldown(ActionKind action) noexcept
     // potion's number until one of their own is measured; they go through
     // the same equip call, as a poison and a gem go through the engine's
     // own routines.
-    if (IsConsume(action) || IsApply(action) || IsCharge(action))
+    if (IsConsume(action) || IsApply(action) || IsCharge(action) || IsGive(action))
         return 3.0;
+    // Help up: the attempt itself holds their other rules while it lasts
+    // (game/HelpUp.h); this only keeps a refused start from re-firing on
+    // every tick.
+    if (IsHelpUp(action))
+        return 2.0;
     // The casts. Measured: the AI picks the package up on the same tick,
     // and a heal lands 0.9-2.2 s later. Two seconds lets the next
     // evaluation see the result of this one without re-firing into a cast
@@ -43,6 +48,13 @@ double MinimumCooldown(ActionKind action) noexcept
         // one Target blocks every other for this long. Raise it if two
         // seconds still looks like dithering in play.
         return 2.0;
+    case ActionKind::Taunt:
+        // A taunt turns the enemies near for a few seconds and the engine
+        // then chooses again; a second one sooner would be holding them,
+        // not drawing them. 8 s drew the whole fight onto the tank in play
+        // (2026-12-05); 20 s makes it a moment of the fight, not its shape.
+        // Keyed by the action alone (Evaluator.cpp).
+        return 20.0;
     default:
         return 0.0;
     }
@@ -84,12 +96,34 @@ bool IsConsume(ActionKind action) noexcept
     }
 }
 
+bool IsHelpUp(ActionKind action) noexcept
+{
+    return action == ActionKind::HelpUp || action == ActionKind::RunToHelpUp;
+}
+
+bool IsTaunt(ActionKind action) noexcept
+{
+    return action == ActionKind::Taunt;
+}
+
+bool RunsToHelp(ActionKind action) noexcept
+{
+    return action == ActionKind::RunToHelpUp;
+}
+
+bool IsGive(ActionKind action) noexcept
+{
+    return action == ActionKind::GiveStrongest || action == ActionKind::GiveWeakest || action == ActionKind::GivePotion;
+}
+
 bool IsPolicy(ActionKind action) noexcept
 {
     switch (action)
     {
     case ActionKind::DrinkStrongest:
     case ActionKind::DrinkWeakest:
+    case ActionKind::GiveStrongest:
+    case ActionKind::GiveWeakest:
     case ActionKind::EatStrongestFood:
     case ActionKind::EatWeakestFood:
     case ActionKind::EatStrongestIngredient:
@@ -104,8 +138,9 @@ bool IsPolicy(ActionKind action) noexcept
 
 bool IsStrongest(ActionKind action) noexcept
 {
-    return action == ActionKind::DrinkStrongest || action == ActionKind::EatStrongestFood ||
-           action == ActionKind::EatStrongestIngredient || action == ActionKind::ApplyStrongest;
+    return action == ActionKind::DrinkStrongest || action == ActionKind::GiveStrongest ||
+           action == ActionKind::EatStrongestFood || action == ActionKind::EatStrongestIngredient ||
+           action == ActionKind::ApplyStrongest;
 }
 
 bool IsAny(ActionKind action) noexcept
@@ -167,6 +202,7 @@ bool NamesConsumable(ActionKind action) noexcept
     switch (action)
     {
     case ActionKind::DrinkPotion:
+    case ActionKind::GivePotion:
     case ActionKind::EatFood:
     case ActionKind::EatIngredient:
     case ActionKind::ApplyPoison:
@@ -257,6 +293,23 @@ bool IsActionValidFor(ActionTargetKind target, ActionKind action) noexcept
     case ActionKind::Bash:
     case ActionKind::PowerBash:
         return target == ActionTargetKind::Enemy || target == ActionTargetKind::Attacker;
+    case ActionKind::GiveStrongest:
+    case ActionKind::GiveWeakest:
+    case ActionKind::GivePotion:
+        // Handed to one of the party: never to oneself, which is Drink, and
+        // never to an enemy or whoever last struck.
+        return target == ActionTargetKind::Player || target == ActionTargetKind::Ally ||
+               target == ActionTargetKind::Follower;
+    case ActionKind::Taunt:
+        // Around the taunter (Self), one enemy (Enemy, Attacker), or one of
+        // the party to guard (core/Taunt.h). Never a corpse.
+        return target != ActionTargetKind::Corpse;
+    case ActionKind::HelpUp:
+    case ActionKind::RunToHelpUp:
+        // One of the party who can bleed out: the ally the condition
+        // matched, a named follower. Not the player, who in the vanilla
+        // game does not bleed out but dies; not oneself.
+        return target == ActionTargetKind::Ally || target == ActionTargetKind::Follower;
     default:
         // Potions, pins, and what the follower does with their own feet.
         return target == ActionTargetKind::Self;
@@ -323,7 +376,7 @@ Layer LayerOf(Moment list, PredicateKind predicate) noexcept
 
 bool IsActionValidIn(Moment moment, ActionKind action) noexcept
 {
-    return moment == Moment::Combat || (action != ActionKind::Attack && !IsBlow(action));
+    return moment == Moment::Combat || (action != ActionKind::Attack && !IsBlow(action) && !IsTaunt(action));
 }
 
 bool IsDamageKindValidFor(PredicateKind predicate, DamageKind kind) noexcept

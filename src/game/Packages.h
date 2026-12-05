@@ -78,6 +78,7 @@
 //   that follows, or when the target dies, or at a deadline.
 
 #include <cstdint>
+#include <functional>
 #include <string_view>
 #include <vector>
 
@@ -139,6 +140,12 @@ void ProvideCastForms(RE::Actor *actor);
 // ours, and the equip detours let it through a ban or a pinned hand. The
 // same for a staff their hand was lent, and what the hand gets back.
 [[nodiscard]] bool IsOurCast(const RE::Actor *actor, std::uint32_t formID);
+
+// The follower of ours whose cast record is armed at `targetId` with a
+// spell `spell` accepts, by FormID; 0 for none. From the arm, before the
+// AI has begun the cast and before any hand of theirs shows it: what a
+// give to the same one must leave alone (Sensors.cpp, HealClaimOn).
+[[nodiscard]] std::uint32_t ArmedCastAt(std::uint32_t targetId, const std::function<bool(std::uint32_t)> &spell);
 
 enum class CastRequest : std::uint8_t
 {

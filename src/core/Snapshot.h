@@ -9,6 +9,7 @@
 // src/game/ builds one of these per follower per tick. Everything in
 // src/core/ consumes it and nothing else.
 
+#include "Approach.h"
 #include "Kinds.h"
 #include "Loadout.h"
 #include "Rule.h"
@@ -88,6 +89,36 @@ struct RunningEffect
         return std::none_of(inForce.begin(), inForce.end(),
                             [&](const RunningEffect &running) { return Covers(running, effect); });
     });
+}
+
+// What a potion on its way to someone would still do for them, read on
+// them each step of a walk (game/Approach.cpp): the stats its restores
+// fill, as they stand on them; its lasting boons, as its record has them;
+// the alchemy running on them. An effect the game side could put in
+// neither is `unread`. Until 2026-12-04 a walk asked only whether their
+// HEALTH was full, so a Restore Magicka or a Fortify carried to someone
+// unhurt was called off the moment it began, and never handed over.
+struct PotionNeedSeen
+{
+    std::vector<Stat> restores;
+    std::vector<RunningEffect> lasting;
+    std::vector<RunningEffect> inForce;
+    bool unread{false};
+};
+
+// Is the bottle still worth handing over: a stat it restores below its
+// top, a lasting boon not already covered on them (AnyWouldLand), or an
+// effect not read -- which is not judged, since giving up a walk on what
+// is not known would be a guess, and the walk's deadline bounds it anyway.
+// A bottle with nothing in it does nothing.
+[[nodiscard]] inline bool PotionStillWanted(const PotionNeedSeen &seen)
+{
+    if (seen.unread)
+        return true;
+    if (std::any_of(seen.restores.begin(), seen.restores.end(),
+                    [](const Stat &s) { return s.max > 0.0f && s.current < s.max; }))
+        return true;
+    return !seen.lasting.empty() && AnyWouldLand(seen.lasting, seen.inForce);
 }
 
 // What is true of an actor beyond the numbers, read off the actor each
@@ -216,6 +247,35 @@ struct ActorView
     // test measures it (dev/ACTIONS.md 6): centre to centre, less both
     // bodies. What a blow's reach is held against.
     float reachDistance{0.0f};
+    // The alchemy in force on them, as PotionStock::running is for the
+    // follower: what a potion given to them is held against, so a Fortify
+    // already up on the player is not handed a second time. Read for the
+    // allies only; an enemy is never given anything.
+    std::vector<RunningEffect> alchemy;
+    // Another of the party seeing to them with a potion: walking over, or
+    // having just handed one (core/Approach.h). Read for the allies only.
+    GiveClaim giving{};
+    // This follower has given up walking to them for a while, after walks
+    // that failed (game/Approach.cpp): a give reaches them only by hand.
+    bool noWalk{false};
+    // Another of the party raising them from bleedout right now (`by`, the
+    // helper), or one who just has (core/HelpUp.h, game/HelpUp.cpp). Read
+    // for the allies only.
+    GiveClaim helping{};
+    // Raised from bleedout once already this fight: once a fight each.
+    bool helpedUp{false};
+    // What a taunt by this follower could do to them (core/Taunt.h). Read
+    // for the enemies only.
+    struct TauntSight
+    {
+        // Their fight knows this follower -- they are among the targets of
+        // the enemy's combat group -- and the enemy chooses by the engine's
+        // own target selector, not one a script fixed: a taunt could turn
+        // them.
+        bool knowsUs{false};
+        // This follower sees them: one shouts at whom one sees.
+        bool inSight{false};
+    } taunt{};
 };
 
 // A corpse nearby: dead, not already raised or summoned, loaded. Its level
@@ -870,6 +930,36 @@ struct Snapshot
     }
 
     PotionStock potions;
+    // How close the one given a potion must be, in game units, centre to
+    // centre (ActorView::distance): about 3.5 m, a couple of strides. A potion is
+    // handed over, not thrown; further than this the give rule waits
+    // (Verdict::OutOfReach) and the rules beneath it are tried.
+    float giveReach{kDefaultGiveReach};
+    static constexpr float kDefaultGiveReach = 256.0f;
+    // How far the follower will walk to hand one over: further than the
+    // give reach and no further than this, the rule fires all the same and
+    // the game draws the giver to them first (core/Approach.h). Zero where
+    // they cannot be drawn -- out of a fight, the player, the setting off,
+    // or the engine's layout not what was read (game/CombatArea.h) -- and
+    // then a give further than a hand's reach waits, as it always did.
+    float approachReach{0.0f};
+    // Help up (core/HelpUp.h): how close the fallen must be, zero where
+    // this follower cannot raise anyone (out of a fight, the player); the
+    // stamina a raise costs them, in points; and whether they are fighting
+    // on for a while after an attempt given up.
+    float helpUpReach{0.0f};
+    // How far Run to help up goes over to them: the walk's reach, zero
+    // where this follower cannot be drawn (game/CombatArea.h).
+    float helpUpRunReach{0.0f};
+    float helpUpStaminaCost{0.0f};
+    bool helpUpResting{false};
+    // Taunt (core/Taunt.h): how near an enemy must be to be turned, zero
+    // where this follower cannot taunt (out of a fight, the player, a
+    // runtime whose target selector was not read); and its cost, in
+    // stamina points.
+    float tauntReach{0.0f};
+    float tauntStaminaCost{0.0f};
+    static constexpr float kDefaultApproachReach = 1536.0f;
     SpellState spells;
 
     // What they could hold or wear, as the pin book describes it -- weapons,
