@@ -264,6 +264,18 @@ struct ActorView
     GiveClaim helping{};
     // Raised from bleedout once already this fight: once a fight each.
     bool helpedUp{false};
+    // What a taunt by this follower could do to them (core/Taunt.h). Read
+    // for the enemies only.
+    struct TauntSight
+    {
+        // Their fight knows this follower -- they are among the targets of
+        // the enemy's combat group -- and the enemy chooses by the engine's
+        // own target selector, not one a script fixed: a taunt could turn
+        // them.
+        bool knowsUs{false};
+        // This follower sees them: one shouts at whom one sees.
+        bool inSight{false};
+    } taunt{};
 };
 
 // A corpse nearby: dead, not already raised or summoned, loaded. Its level
@@ -941,6 +953,12 @@ struct Snapshot
     float helpUpRunReach{0.0f};
     float helpUpStaminaCost{0.0f};
     bool helpUpResting{false};
+    // Taunt (core/Taunt.h): how near an enemy must be to be turned, zero
+    // where this follower cannot taunt (out of a fight, the player, a
+    // runtime whose target selector was not read); and its cost, in
+    // stamina points.
+    float tauntReach{0.0f};
+    float tauntStaminaCost{0.0f};
     static constexpr float kDefaultApproachReach = 1536.0f;
     SpellState spells;
 

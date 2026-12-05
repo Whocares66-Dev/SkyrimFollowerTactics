@@ -13,6 +13,7 @@
 #include "game/Sensors.h"
 #include "game/Sheet.h"
 #include "game/Tactics.h"
+#include "game/Taunt.h"
 #include "game/Util.h"
 
 #include <algorithm>
@@ -698,6 +699,11 @@ ActionResult Execute(const ft::Action &action, ft::ActorId target, RE::Actor *ac
         auto *to = target ? RE::TESForm::LookupByID<RE::Actor>(target) : nullptr;
         return RequestHelpUp(actor, to, ft::RunsToHelp(action.kind), ruleIndex, ruleName);
     }
+    case ft::Route::Taunt:
+        // The enemies near, one enemy, or those on one of the party, turned
+        // onto them for a few seconds, from what the snapshot saw this tick
+        // (game/Taunt.h).
+        return RequestTaunt(actor, target, ruleIndex, ruleName);
     case ft::Route::ApplyPoison: {
         auto *poison = RE::TESForm::LookupByID<RE::AlchemyItem>(action.form);
         return ApplyPoison(actor, poison && poison->IsPoison() ? poison : nullptr);

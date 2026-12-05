@@ -50,6 +50,10 @@ enum class Verdict : std::uint8_t
     HelpedThisFight,  // a help up to one raised once already this fight
     TooTired,         // a help up the helper has not the stamina for
     HelpUpResting,    // a help up while the helper fights on after an attempt given up
+    NoEnemyNear,      // a taunt with no enemy within its reach
+    AllOnUs,          // a taunt when every enemy within reach is on the taunter already
+    CannotTurn,       // a taunt with enemies near, none whose fight knows the taunter or in sight
+    NoneOnThem,       // a taunt guarding one of the party, with no enemy near on them or their helper
     InvalidCondition, // this subject/predicate pair is not answerable at all
     Queued,           // an edge rule whose list waits behind another's on the same edge
     NotReached,       // an earlier rule already fired

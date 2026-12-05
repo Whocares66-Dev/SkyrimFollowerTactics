@@ -21,6 +21,7 @@
 #include "game/Profiles.h"
 #include "game/Sensors.h"
 #include "game/Tactics.h"
+#include "game/Taunt.h"
 #include "game/Toggles.h"
 #include "game/Traits.h"
 #include "game/ui/UI.h"
@@ -128,6 +129,7 @@ SKSEPluginLoad(const SKSE::LoadInterface *skse)
                 ft::game::ResetBlows();
                 ft::game::ResetApproaches();
                 ft::game::ResetHelpUps();
+                ft::game::ResetTaunts();
                 ft::game::ResetPlayerCasts();
                 ft::game::ForgetStatuses();
                 ft::game::ForgetPlaces();

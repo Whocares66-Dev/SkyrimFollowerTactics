@@ -34,7 +34,7 @@ TEST_CASE("every action a rule can hold has a route for a follower", "[routes]")
     REQUIRE(Follower(ActionKind::COUNT) == Route::None);
 }
 
-TEST_CASE("the player does all but Attack, Give and Help up, and only their casts and equips go another way",
+TEST_CASE("the player does all but Attack, Give, Help up and Taunt, and only their casts and equips go another way",
           "[routes]")
 {
     for (std::size_t i = 1; i < static_cast<std::size_t>(ActionKind::COUNT); ++i)
@@ -55,8 +55,10 @@ TEST_CASE("the player does all but Attack, Give and Help up, and only their cast
         case Route::Target:
         case Route::Give:
         case Route::HelpUp:
-            // Pointing the AI at a target, handing a potion to another and
-            // raising another from bleedout: a follower's alone.
+        case Route::Taunt:
+            // Pointing the AI at a target, handing a potion to another,
+            // raising another from bleedout and drawing the enemies: a
+            // follower's alone.
             REQUIRE(Player(kind) == Route::None);
             break;
         default:

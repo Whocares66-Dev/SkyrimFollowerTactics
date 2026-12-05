@@ -1,6 +1,7 @@
 #include "Evaluator.h"
 
 #include "core/I18n.h"
+#include "core/Taunt.h"
 
 #include <algorithm>
 #include <optional>
@@ -931,6 +932,37 @@ Verdict HelpUpAvailability(ActionKind kind, const Snapshot &snap, ActorId target
     return Verdict::Fired;
 }
 
+// Taunt (core/Taunt.h): in a fight, an enemy near whom the taunt could
+// turn, and the stamina for it. Every enemy near already on them is its
+// is-it-done-already check (dev/PLAN.md 3.5.1): the rule falls through
+// rather than shouting at enemies who are attacking them anyway. Which of
+// them are turned, and how, is the game's, from the same plan. Aimed by the
+// rule's target: at the taunter, the enemies around; at an enemy, that one;
+// at one of the party, those on them or on their helper (core/Taunt.h).
+Verdict TauntAvailability(const Snapshot &snap, ActorId target)
+{
+    if (!snap.inCombat)
+        return Verdict::NotInCombat;
+    const TauntAim aim = AimTaunt(snap.self, target, snap.allies, snap.enemies);
+    const TauntPlan plan = PlanTaunt(snap.self, snap.allies, snap.enemies, snap.tauntReach, 1, aim);
+    switch (plan.why)
+    {
+    case TauntWhy::NoneNear:
+        return Verdict::NoEnemyNear;
+    case TauntWhy::AllOnUs:
+        return Verdict::AllOnUs;
+    case TauntWhy::CannotTurn:
+        return Verdict::CannotTurn;
+    case TauntWhy::NoneOnThem:
+        return Verdict::NoneOnThem;
+    case TauntWhy::Turns:
+        break;
+    }
+    if (snap.stamina.current < snap.tauntStaminaCost)
+        return Verdict::TooTired;
+    return Verdict::Fired;
+}
+
 // What goes on cooldown when this action fires. The action, its form and
 // its target, so that healing the player does not block healing an ally --
 // except Attack and the blows, which are keyed by the action alone: the
@@ -939,7 +971,7 @@ Verdict HelpUpAvailability(ActionKind kind, const Snapshot &snap, ActorId target
 // that.
 EvalContext::ActionKey CooldownKey(const Action &a, ActorId target)
 {
-    if (a.kind == ActionKind::Attack || IsBlow(a.kind))
+    if (a.kind == ActionKind::Attack || IsBlow(a.kind) || IsTaunt(a.kind))
         return {a.kind, 0, 0, {}};
     return {a.kind, a.form, target, a.effect};
 }
@@ -986,6 +1018,8 @@ Verdict Availability(const Action &a, const Snapshot &snap, const EvalContext &c
         gate = GiveAvailability(snap, target);
     else if (IsHelpUp(a.kind))
         gate = HelpUpAvailability(a.kind, snap, target);
+    else if (IsTaunt(a.kind))
+        gate = TauntAvailability(snap, target);
     if (gate != Verdict::Fired)
         return gate;
 
@@ -1394,6 +1428,11 @@ const char *Explain(Verdict v, ActionKind action) noexcept
             return N_("no one of the party to help up");
         return ToString(v);
 
+    case Verdict::TooTired:
+        if (IsTaunt(action))
+            return N_("too tired to taunt");
+        return ToString(v);
+
     case Verdict::OutOfReach:
         if (IsGive(action))
             return N_("too far away to hand it over");
@@ -1501,6 +1540,14 @@ const char *ToString(Verdict v) noexcept
         return N_("already helped up once this fight");
     case Verdict::TooTired:
         return N_("too tired to help them up");
+    case Verdict::NoEnemyNear:
+        return N_("no enemy near enough to taunt");
+    case Verdict::AllOnUs:
+        return N_("every enemy near is on them already");
+    case Verdict::CannotTurn:
+        return N_("no enemy near who could be turned: out of sight, or held by a script");
+    case Verdict::NoneOnThem:
+        return N_("no enemy near is on the one to guard");
     case Verdict::HelpUpResting:
         return N_("catching breath after a failed attempt");
     case Verdict::InvalidCondition:
@@ -1577,6 +1624,14 @@ const char *WireName(Verdict v) noexcept
         return "helped-this-fight";
     case Verdict::TooTired:
         return "too-tired";
+    case Verdict::NoEnemyNear:
+        return "no-enemy-near";
+    case Verdict::AllOnUs:
+        return "all-on-us";
+    case Verdict::CannotTurn:
+        return "cannot-turn";
+    case Verdict::NoneOnThem:
+        return "none-on-them";
     case Verdict::HelpUpResting:
         return "help-up-resting";
     case Verdict::InvalidCondition:

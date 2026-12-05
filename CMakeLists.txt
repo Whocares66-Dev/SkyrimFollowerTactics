@@ -147,6 +147,7 @@ add_library(
     STATIC
     src/core/Approach.cpp
     src/core/HelpUp.cpp
+    src/core/Taunt.cpp
     src/core/Archive.cpp
     src/core/AttackScore.cpp
     src/core/BagView.cpp
@@ -319,6 +320,7 @@ if(FT_BUILD_PLUGIN)
             src/game/Actions.cpp
             src/game/Approach.cpp
             src/game/HelpUp.cpp
+            src/game/Taunt.cpp
             src/game/Blows.cpp
             src/game/CombatArea.cpp
             src/game/Graph.cpp

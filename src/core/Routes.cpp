@@ -38,6 +38,9 @@ Route RouteOf(ActionKind kind, Performer performer) noexcept
         // A follower's, as a give is: the player raises a follower by their
         // own hand, not by a rule.
         return player ? Route::None : Route::HelpUp;
+    case ActionKind::Taunt:
+        // A follower's: the player draws enemies by their own hand.
+        return player ? Route::None : Route::Taunt;
     case ActionKind::ApplyStrongest:
     case ActionKind::ApplyWeakest:
     case ActionKind::ApplyAny:

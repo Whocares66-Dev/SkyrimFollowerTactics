@@ -14,6 +14,7 @@ has_toc: false
 - **Help up:** a follower raises an ally who is bleeding out within a step or two, after a moment beside them without being knocked down. The ally stands with 30% of their health, the helper pays 30% of their stamina, once a fight per ally. Potions are no longer given to someone bleeding out.
 - **Walk over to give potions:** in a fight, a follower walks to someone up to about 21 m away, fighting on the way, and hands the potion over on arrival; one follower at a time. `Settings` → `Combat AI` tunes how far and how long.
 - **Run to help up:** the same from further away: the follower runs over to the fallen through the fight first.
+- **Taunt:** a follower draws up to two enemies near onto themself, those attacking the party first. A nudge, not an order: each enemy turns as if by its own choice for 5 seconds and then chooses again by itself. Aim it at an enemy to draw that one alone, or at one of the party to guard them and whoever is helping them up. The follower glows red while it holds. Costs 20% stamina, 20 s between taunts; Anniversary Edition only for now.
 
 ## 0.5.2
 

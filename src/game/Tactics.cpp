@@ -19,6 +19,7 @@
 #include "game/Profiles.h"
 #include "game/Sensors.h"
 #include "game/Sheet.h"
+#include "game/Taunt.h"
 #include "game/Util.h"
 #include "game/Values.h"
 #include "game/ui/UI.h"
@@ -270,6 +271,10 @@ ft::Capabilities RuntimeCapabilities(const RE::Actor *actor)
     // A follower's casts need their own records (game/Packages.h); the
     // player's go through the input handler.
     caps.castingAvailable = performer == ft::Performer::Player || HasCastForms(actor);
+    // A taunt borrows the enemy's target selector, whose layout is read on
+    // AE alone (game/Addresses.h).
+    if (!TauntsAvailable())
+        caps.unsupported[static_cast<std::size_t>(ft::ActionKind::Taunt)] = true;
     if (MidRequest(actor))
         caps.busy.fill(true);
     return caps;
@@ -1049,6 +1054,7 @@ void Tick()
     // not outlive the fight it was for (game/Approach.h).
     TickApproaches(now);
     TickHelpUps(now);
+    TickTaunts(now);
 
     // Who is still theirs, and who of those is here. The walk above finds
     // high actors only, so a follower in another cell is absent from it

@@ -22,6 +22,7 @@ add_executable(
     ft_tests
     test_approach.cpp
     test_helpup.cpp
+    test_taunt.cpp
     test_archive.cpp
     test_attackscore.cpp
     test_bag.cpp

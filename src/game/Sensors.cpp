@@ -25,6 +25,7 @@
 #include "game/Settings.h"
 #include "game/Sheet.h"
 #include "game/Spells.h"
+#include "game/Taunt.h"
 #include "game/Toggles.h"
 #include "game/Traits.h"
 #include "game/Util.h"
@@ -487,9 +488,24 @@ ft::Snapshot BuildSnapshot(RE::Actor *actor, double now, const std::vector<std::
             s.allies.back().helpedUp = RaisedThisFight(id);
             s.allies.back().noWalk = WalkGivenUp(actor, id, clock);
         }
+    // A taunt by this follower (core/Taunt.h): a follower's, in a fight,
+    // where the selector's layout is read. What it could do to each enemy
+    // is read only then.
+    const bool taunts = !actor->IsPlayerRef() && s.inCombat && TauntsAvailable();
     for (const ft::ActorId id : party.enemies)
         if (auto *other = actorOf(id))
+        {
             s.enemies.push_back(viewOf(other));
+            if (taunts)
+                s.enemies.back().taunt = ReadTauntSight(actor, other);
+        }
+    if (taunts)
+    {
+        const ft::TauntStyle &taunt = CurrentTauntStyle();
+        s.tauntReach = taunt.reach;
+        s.tauntStaminaCost = taunt.staminaCost * ReadStat(actor, RE::ActorValue::kStamina).max;
+        NoteTauntSight(actor->GetFormID(), s.allies, s.enemies, s.tauntReach);
+    }
     s.corpses = party.corpses;
     // How far a follower will walk to hand a potion over (core/Approach.h):
     // in a fight, with the setting on and combat areas to draw them with.

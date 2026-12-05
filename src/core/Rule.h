@@ -356,6 +356,11 @@ enum class ActionKind : std::uint8_t
     // them through the fight, as a give walks (core/Approach.h), within the
     // walk's reach, and helps them up on arrival.
     RunToHelpUp,
+    // Taunt: draw the nearby enemies' attention onto oneself (core/Taunt.h).
+    // Each enemy turned is left as if its own target selector had just
+    // chosen this follower, for a few seconds, and then chooses again by
+    // its own score. A follower's, in a fight, aimed at Self.
+    Taunt,
     // No "stop fighting", "flee" or "hold position": the combat AI decides
     // whether it respects a pushed package, and a rule that may or may not
     // be obeyed is worse than none (removed 2026-09-04).
@@ -371,6 +376,8 @@ enum class ActionKind : std::uint8_t
 // every question a consume asks of the follower is asked of the one given
 // to instead (Evaluator.cpp). Potions only.
 [[nodiscard]] bool IsGive(ActionKind action) noexcept;
+// Taunt: turning nearby enemies onto oneself (core/Taunt.h).
+[[nodiscard]] bool IsTaunt(ActionKind action) noexcept;
 // Help up, and Run to help up: raising one of the party from bleedout
 // (core/HelpUp.h).
 [[nodiscard]] bool IsHelpUp(ActionKind action) noexcept;

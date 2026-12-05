@@ -653,6 +653,24 @@ bool ActionItems(ft::Rule &rule, ft::Action &act, ft::ActionTargetKind target, s
         }
     }
 
+    // Drawing the enemies near onto oneself: under Self, in a fight, a
+    // follower's (core/Taunt.h). Nothing to choose, so an item of its own.
+    if (valid(ft::ActionKind::Taunt))
+    {
+        if (!enter(0))
+            return true;
+        const bool selected = here && act.kind == ft::ActionKind::Taunt;
+        if (CascadeItem(std::string(ft::DisplayName(ft::ActionKind::Taunt)).c_str(), selected))
+        {
+            act.kind = ft::ActionKind::Taunt;
+            act.form = 0;
+            act.hand = Hand::None;
+            choose();
+        }
+        if (Im::IsItemHovered(0))
+            Tooltip(ft::Describe(ft::ActionKind::Taunt));
+    }
+
     // Strongest and Weakest for a kind of bottle, each a submenu of the
     // effects the carried ones have -- the known effects in their groups,
     // a divider between, the rest by name at the end -- so a follower with
