@@ -227,6 +227,7 @@ TEST_CASE("the settings round-trip, and a document missing them keeps the defaul
     REQUIRE(s.variedAiChoices); // on unless the player wants vanilla's choice
     REQUIRE(s.selfDamageSpells);
     REQUIRE(s.manageCombatStyle); // no tuning is no change
+    REQUIRE(s.giveApproach);
 
     s.tacticsEnabled = false;
     s.requireDualWieldStyle = false;
@@ -235,6 +236,11 @@ TEST_CASE("the settings round-trip, and a document missing them keeps the defaul
     s.variedAiChoices = false;
     s.selfDamageSpells = false;
     s.manageCombatStyle = false;
+    s.giveApproach = false;
+    s.approach.reach = 2048.0f;
+    s.approach.maxSeconds = 8.0;
+    s.approach.restSeconds = 5.0;
+    s.approach.tries = 2;
     const auto back = ReadSettings(WriteSettings(s));
     REQUIRE(back);
     REQUIRE_FALSE(back->tacticsEnabled);
@@ -244,6 +250,8 @@ TEST_CASE("the settings round-trip, and a document missing them keeps the defaul
     REQUIRE_FALSE(back->variedAiChoices);
     REQUIRE_FALSE(back->selfDamageSpells);
     REQUIRE_FALSE(back->manageCombatStyle);
+    REQUIRE_FALSE(back->giveApproach);
+    REQUIRE(back->approach == s.approach);
 
     // A key this build does not know is ignored, and one it knows but the
     // document does not carry keeps its default.
@@ -256,6 +264,14 @@ TEST_CASE("the settings round-trip, and a document missing them keeps the defaul
     REQUIRE(partial->variedAiChoices);
     REQUIRE(partial->selfDamageSpells);
     REQUIRE(partial->manageCombatStyle);
+    REQUIRE(partial->giveApproach);
+    REQUIRE(partial->approach == ApproachStyle{});
+
+    // Out of range in the file: held to what the page offers.
+    const auto wild = ReadSettings(R"({"giveApproachReach": 99999, "giveApproachTries": 0})");
+    REQUIRE(wild);
+    REQUIRE(wild->approach.reach == ApproachStyle::kReachMax);
+    REQUIRE(wild->approach.tries == ApproachStyle::kTriesMin);
 
     // Not a document at all: nothing read, and the caller keeps what it has.
     REQUIRE_FALSE(ReadSettings("{").has_value());

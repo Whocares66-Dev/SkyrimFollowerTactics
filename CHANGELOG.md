@@ -8,6 +8,11 @@ has_toc: false
 
 # Changelog
 
+## Unreleased
+
+- **Give potion:** a follower hands one of their own potions to the player, an ally or a named follower, chosen as a drink is. It takes effect at once, without the drinking animation, so animated-potion mods do not stop the player mid-fight.
+- **Walk over to give potions:** in a fight, a follower walks to someone up to about 21 m away, fighting on the way, and hands the potion over on arrival; one follower at a time. `Settings` → `Combat AI` tunes how far and how long.
+
 ## 0.5.2
 
 Changes since `v0.5.1`:

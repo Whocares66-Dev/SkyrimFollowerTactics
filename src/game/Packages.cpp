@@ -939,6 +939,20 @@ bool IsWrapperShout(std::uint32_t formID)
     return false;
 }
 
+std::uint32_t ArmedCastAt(std::uint32_t targetId, const std::function<bool(std::uint32_t)> &spell)
+{
+    if (targetId == 0)
+        return 0;
+    std::shared_lock lock(g_kitsMutex);
+    for (const auto &entry : g_kits)
+    {
+        const Slot &slot = entry.second->spell;
+        if (slot.Busy() && slot.targetId == targetId && spell(slot.spell))
+            return entry.first;
+    }
+    return 0;
+}
+
 bool IsLeasedPower(std::uint32_t formID)
 {
     std::shared_lock lock(g_kitsMutex);

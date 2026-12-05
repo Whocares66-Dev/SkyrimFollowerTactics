@@ -18,6 +18,7 @@
 // game supplies (dev/PROFILES.md says what the game writes), and the tests
 // use one that passes ids through as hex.
 
+#include "Approach.h"
 #include "CombatStyle.h"
 #include "Rule.h"
 
@@ -138,6 +139,13 @@ struct Settings
     // combatStyle). Off, every follower fights by their record's style and
     // the tuning is kept.
     bool manageCombatStyle{true};
+    // A follower whose give rule fires at someone further than a hand's
+    // reach walks over to hand it (core/Approach.h). Off, the rule waits
+    // until they happen to be close.
+    bool giveApproach{true};
+    // How far and how long they walk, and how soon they give it up
+    // (core/Approach.h, ApproachStyle). Held to its ranges when read.
+    ApproachStyle approach{};
 };
 
 [[nodiscard]] std::string WriteSettings(const Settings &settings);

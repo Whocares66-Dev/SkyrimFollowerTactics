@@ -8,8 +8,10 @@
 #include "core/Reach.h"
 #include "core/Spells.h"
 #include "core/Vocabulary.h"
+#include "game/Approach.h"
 #include "game/Bag.h"
 #include "game/Blows.h"
+#include "game/CombatArea.h"
 #include "game/CustomSkillsFramework.h"
 #include "game/Effects.h"
 #include "game/Hits.h"
@@ -116,6 +118,76 @@ std::vector<ft::RunningEffect> RunningEffects(RE::Actor *actor)
     return out;
 }
 
+// The three stats a restore can fill, and only those: a value modifier on
+// anything else (a regeneration rate, a skill) is a boon, not a refill.
+bool Refillable(RE::ActorValue av)
+{
+    return av == RE::ActorValue::kHealth || av == RE::ActorValue::kMagicka || av == RE::ActorValue::kStamina;
+}
+
+// A healing spell: one of its effects a boon that refills health -- Healing
+// Hands, Heal Other, a mod's own -- read off the effect records, not the
+// names, as a potion's restore is (PotionNeedOn).
+bool RestoresHealth(const RE::MagicItem *spell)
+{
+    if (!spell)
+        return false;
+    return std::any_of(spell->effects.begin(), spell->effects.end(), [](const RE::Effect *effect) {
+        const auto *base = effect ? effect->baseEffect : nullptr;
+        return base && !base->IsDetrimental() && !base->IsHostile() &&
+               base->GetArchetype() == RE::EffectArchetypes::ArchetypeID::kValueModifier &&
+               base->data.primaryAV == RE::ActorValue::kHealth;
+    });
+}
+
+// A hand on its way to a spell or holding it: starting, charging, charged
+// and held, casting. Not idle, and not the interrupt states it passes
+// through on the way out.
+bool HandBusy(RE::MagicCaster::State state)
+{
+    using S = RE::MagicCaster::State;
+    return state == S::kUnk01 || state == S::kUnk02 || state == S::kReady || state == S::kUnk04 ||
+           state == S::kCharging || state == S::kCasting;
+}
+
+// Someone of the party casting a heal at `target` (core/Approach.h,
+// GiveClaim::healing): one of our casts armed for them, from the arm --
+// before the AI has begun it -- or any hand of `casters` charging or
+// casting a healing spell with them as its desired target, which is how
+// the combat AI's own heals on an ally are seen. Nobody: an empty claim.
+ft::GiveClaim HealClaimOn(RE::Actor *target, const std::vector<RE::Actor *> &casters)
+{
+    ft::GiveClaim claim;
+    if (!target)
+        return claim;
+    const auto targetId = target->GetFormID();
+    claim.by = ArmedCastAt(
+        targetId, [](std::uint32_t form) { return RestoresHealth(RE::TESForm::LookupByID<RE::MagicItem>(form)); });
+    if (claim.by == 0)
+    {
+        using Source = RE::MagicSystem::CastingSource;
+        for (RE::Actor *caster : casters)
+        {
+            if (claim.by != 0)
+                break;
+            if (!caster)
+                continue;
+            for (const Source source : {Source::kLeftHand, Source::kRightHand})
+            {
+                const auto *hand = caster->GetMagicCaster(source);
+                if (hand && hand->currentSpell && HandBusy(hand->state.get()) &&
+                    hand->desiredTarget.get().get() == target && RestoresHealth(hand->currentSpell))
+                {
+                    claim.by = caster->GetFormID();
+                    break;
+                }
+            }
+        }
+    }
+    claim.healing = claim.by != 0;
+    return claim;
+}
+
 // Whom an actor is fighting, as the engine sees it, if they are still
 // alive: the dead are nobody's target.
 ft::ActorId LiveTargetOf(RE::Actor *actor)
@@ -147,6 +219,43 @@ ft::Stat ReadStat(RE::Actor *actor, RE::ActorValue av)
     // Tactics.cpp to make a wrong reading visible rather than merely wrong.
     const float current = owner->GetActorValue(av);
     return ft::Stat{current, current - actor->GetActorValueModifier(RE::ACTOR_VALUE_MODIFIER::kDamage, av)};
+}
+
+// Each boon of the bottle as its record has it. A value modifier on health,
+// magicka or stamina is a restore, read as the stat stands on them --
+// instant on a vanilla bottle, over time under a potion overhaul, and a
+// refill either way. Any other boon that lasts is held against what runs
+// on them, by name and strength, as the bag's own are (RunningEffects,
+// LastingOf). A bane is no reason to hand it over and is passed by; an
+// instant boon of any other kind is not judged (`unread`).
+ft::PotionNeedSeen PotionNeedOn(RE::AlchemyItem *potion, RE::Actor *target)
+{
+    ft::PotionNeedSeen seen;
+    if (!potion || !target)
+        return seen;
+    using Archetype = RE::EffectArchetypes::ArchetypeID;
+    for (auto *effect : potion->effects)
+    {
+        auto *base = effect ? effect->baseEffect : nullptr;
+        if (!base || base->IsDetrimental() || base->IsHostile())
+            continue;
+        const auto archetype = base->GetArchetype();
+        const RE::ActorValue av = base->data.primaryAV;
+        if (archetype == Archetype::kValueModifier && Refillable(av))
+            seen.restores.push_back(ReadStat(target, av));
+        else if (effect->GetDuration() > 0)
+        {
+            const char *name = base->GetFullName();
+            if (name && *name)
+                seen.lasting.push_back({name, effect->GetMagnitude()});
+            else
+                seen.unread = true;
+        }
+        else
+            seen.unread = true;
+    }
+    seen.inForce = RunningEffects(target);
+    return seen;
 }
 
 namespace
@@ -350,13 +459,40 @@ ft::Snapshot BuildSnapshot(RE::Actor *actor, double now, const std::vector<std::
         const auto it = byId.find(id);
         return it != byId.end() ? it->second : RE::TESForm::LookupByID<RE::Actor>(id);
     };
+    // Who could be casting a heal at one of them: the party and this
+    // follower (HealClaimOn).
+    std::vector<RE::Actor *> casters{actor};
     for (const ft::ActorId id : party.allies)
         if (auto *other = actorOf(id))
+            casters.push_back(other);
+    for (const ft::ActorId id : party.allies)
+        if (auto *other = actorOf(id))
+        {
             s.allies.push_back(viewOf(other));
+            // What a potion given to them is held against: their alchemy
+            // in force, as the follower's own is read below. One more walk
+            // of an effect list per ally; enemies are never given anything.
+            s.allies.back().alchemy = RunningEffects(other);
+            // Who else is seeing to them with a potion, and whether this
+            // follower has given up walking to them (game/Approach.h).
+            const double clock = TacticsSeconds();
+            s.allies.back().giving = GiveClaimOn(id, clock);
+            // No giver on them: is someone healing them by spell instead?
+            if (s.allies.back().giving.by == 0)
+                s.allies.back().giving = HealClaimOn(other, casters);
+            s.allies.back().noWalk = WalkGivenUp(actor, id, clock);
+        }
     for (const ft::ActorId id : party.enemies)
         if (auto *other = actorOf(id))
             s.enemies.push_back(viewOf(other));
     s.corpses = party.corpses;
+    // How far a follower will walk to hand a potion over (core/Approach.h):
+    // in a fight, with the setting on and combat areas to draw them with.
+    // The player gives nothing (core/Routes.h). Not for a moment after a
+    // walk given up as stuck or too slow (game/Approach.h).
+    if (!actor->IsPlayerRef() && s.inCombat && CurrentSettings().giveApproach && CombatAreasAvailable() &&
+        !ApproachResting(actor, TacticsSeconds()))
+        s.approachReach = CurrentSettings().approach.reach;
 
     lap(Step::Party);
     for (const bool left : {false, true})

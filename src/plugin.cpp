@@ -8,6 +8,7 @@
 #include "fix/DispelHold.h"
 #include "fix/StaffCharge.h"
 #include "game/AiScore.h"
+#include "game/Approach.h"
 #include "game/Blows.h"
 #include "game/Hits.h"
 #include "game/I18n.h"
@@ -124,6 +125,7 @@ SKSEPluginLoad(const SKSE::LoadInterface *skse)
                 ft::game::ResetAiScores();
                 ft::fix::ResetDispelHold();
                 ft::game::ResetBlows();
+                ft::game::ResetApproaches();
                 ft::game::ResetPlayerCasts();
                 ft::game::ForgetStatuses();
                 ft::game::ForgetPlaces();
@@ -142,6 +144,7 @@ SKSEPluginLoad(const SKSE::LoadInterface *skse)
             {
                 ft::game::ReleaseAllLeases("saving");
                 ft::game::EndAllBlows("saving");
+                ft::game::EndAllApproaches("saving");
                 ft::game::EndAllPlayerCasts("saving");
                 // And the abilities of perks bought here, whose mark on a
                 // value the save would keep; a task puts them back as soon

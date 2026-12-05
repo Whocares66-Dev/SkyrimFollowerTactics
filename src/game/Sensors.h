@@ -50,6 +50,12 @@ inline constexpr std::uint32_t kVoiceSlot = 0x00025BEE;
 // temporary (a Fortify enchantment or potion).
 [[nodiscard]] ft::Stat ReadStat(RE::Actor *actor, RE::ActorValue av);
 
+// What a potion would still do for `target`, read for core's
+// PotionStillWanted (core/Snapshot.h): the stats its restores fill, its
+// lasting boons, and the alchemy already running on them. A walk to give
+// it asks this each step (game/Approach.cpp).
+[[nodiscard]] ft::PotionNeedSeen PotionNeedOn(RE::AlchemyItem *potion, RE::Actor *target);
+
 // Build the snapshot for one follower. `now` is monotonic seconds since plugin
 // load; cooldowns are measured against it. Self and player state, the
 // potions and the loadout, and the party and the enemies by definition:

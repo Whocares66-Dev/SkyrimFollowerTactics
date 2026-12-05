@@ -111,6 +111,9 @@ struct FollowerView : CharacterView
         std::string name;
     };
     std::vector<Peer> peers;
+    // Walking over to hand a potion, as the page was built: what a rule
+    // greyed as busy is waiting on.
+    bool givingPotion{false};
 
     // The spells this follower can be told to cast or equip, sorted by name.
     // Lives on the view rather than in Snapshot because it is menu content, not
