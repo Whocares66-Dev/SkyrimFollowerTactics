@@ -24,6 +24,8 @@ enum class Route : std::uint8_t
 {
     None,        // no way for this performer
     Consume,     // a potion, a food or an ingredient, by the equip the game consumes through
+    Give,        // a follower's potion, its effects applied to another of the party
+    HelpUp,      // a follower raising another of the party from bleedout (core/HelpUp.h)
     ApplyPoison, // onto the weapon in hand
     Charge,      // a soul gem into the weapon in hand
     CastRecord,  // a follower's spell or scroll: their UseMagic record

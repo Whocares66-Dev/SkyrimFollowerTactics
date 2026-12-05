@@ -20,6 +20,8 @@ endif()
 
 add_executable(
     ft_tests
+    test_approach.cpp
+    test_helpup.cpp
     test_archive.cpp
     test_attackscore.cpp
     test_bag.cpp
@@ -38,6 +40,7 @@ add_executable(
     test_evaluator.cpp
     test_eventring.cpp
     test_files.cpp
+    test_give.cpp
     test_graphevents.cpp
     test_replay.cpp
     test_routes.cpp

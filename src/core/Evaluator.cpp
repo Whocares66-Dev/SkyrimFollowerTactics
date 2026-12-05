@@ -619,10 +619,24 @@ std::uint32_t ChooseAgainst(const Action &a, const Snapshot &snap, const std::ve
     return snap.potions.Choose(kind, effect, strongest, inForce);
 }
 
+// What alchemy is in force on the one a potion would be given to: an
+// ally's own, read for the allies. Nobody to give to has nothing in force,
+// and the give gate refuses that before it matters.
+const std::vector<RunningEffect> &AlchemyOn(const Snapshot &s, ActorId target)
+{
+    const ActorView *ally = target != 0 ? s.Ally(target) : nullptr;
+    return ally ? ally->alchemy : kNothingInForce;
+}
+
 } // namespace
 
-std::uint32_t ChosenForm(const Action &a, const Snapshot &snap)
+std::uint32_t ChosenForm(const Action &a, const Snapshot &snap, ActorId target)
 {
+    // A potion given is held against what runs on the one given to, not on
+    // the follower, and like a potion drunk it is not given for an effect
+    // already up there at least as strongly.
+    if (IsGive(a.kind))
+        return ChooseAgainst(a, snap, AlchemyOn(snap, target));
     if (!IsConsume(a.kind) && !IsApply(a.kind))
         return ChooseAgainst(a, snap, kNothingInForce);
     const ConsumableKind kind = ConsumableOf(a.kind);
@@ -689,6 +703,17 @@ bool HasResource(const Action &a, const Snapshot &s)
 // day's power -- is the gates' (CastAvailability and the rest), asked first.
 Outcome WouldHaveEffect(const Action &a, const Snapshot &s, ActorId target)
 {
+    // A potion to give: the same two questions a drink asks, asked of the
+    // one it is given to. Whether the engine would refuse it on them is not
+    // known here -- PotionStock::refused is the follower's own landing test
+    // -- so a named bottle is judged by its lasting boons alone, a restore
+    // spaced by its cooldown.
+    if (IsGive(a.kind))
+    {
+        if (ChoosesForm(a.kind))
+            return ActsUnless(ChosenForm(a, s, target) == 0);
+        return ActsUnless(!AnyWouldLand(s.potions.LastingOf(a.form, ConsumableKind::Potion), AlchemyOn(s, target)));
+    }
     // Reported separately from "no potion" because the fix is different:
     // the follower has plenty, and is simply still absorbing the last one.
     // A named consumable could restore anything or nothing; only the
@@ -845,6 +870,67 @@ Verdict BlowAvailability(const Action &a, const Snapshot &snap, ActorId target)
     return Verdict::Fired;
 }
 
+// A potion goes to one of the party who is there: the player or another
+// follower, alive and loaded (the allies are only that), and not the
+// follower themself. Within a hand's reach it is handed over at once;
+// further, and within the approach reach, the rule fires too and the game
+// walks the giver to them first (core/Approach.h); beyond that, or with no
+// approach to be had, it waits and the rules beneath it are tried.
+Verdict GiveAvailability(const Snapshot &snap, ActorId target)
+{
+    const ActorView *ally = target != 0 && target != snap.self ? snap.Ally(target) : nullptr;
+    if (!ally)
+        return Verdict::NoTarget;
+    // Never to someone bleeding out (decided 2026-12-04): a bottle is for
+    // the hurt, and the fallen are another tactic's. Built into the action
+    // rather than left to a rule, since a rule has one condition and could
+    // not say "hurt AND not down".
+    if (ally->traits.Has(StatusKind::BleedingOut))
+        return Verdict::TargetDown;
+    const float reach = ally->noWalk ? snap.giveReach : (std::max)(snap.giveReach, snap.approachReach);
+    if (ally->distance > reach)
+        return Verdict::OutOfReach;
+    // Another of the party is on their way with one, or has just given one:
+    // left to them, unless this follower is a good deal nearer. Someone
+    // casting a heal at them: left to the spell, whoever is nearer.
+    if (YieldsTo(ally->giving, snap.self, ally->distance, snap.giveReach))
+        return ally->giving.healing ? Verdict::BeingHealed : Verdict::Taken;
+    return Verdict::Fired;
+}
+
+// One of the party down in bleedout, within a step or two (core/HelpUp.h).
+// Each reason it waits is its own, so the rule's line says which: not
+// down, raised once already this fight, someone else at it or casting a
+// heal at them, the helper resting after an attempt given up, too far, too
+// tired. Whether the moment by them goes undisturbed is the game's to
+// see, after it fires.
+Verdict HelpUpAvailability(ActionKind kind, const Snapshot &snap, ActorId target)
+{
+    const ActorView *ally = target != 0 && target != snap.self ? snap.Ally(target) : nullptr;
+    if (!ally)
+        return Verdict::NoTarget;
+    if (!ally->traits.Has(StatusKind::BleedingOut))
+        return Verdict::NotDown;
+    if (ally->helpedUp)
+        return Verdict::HelpedThisFight;
+    // Another helper at them, or a heal on its way, which stands them up
+    // as well: left to them, whoever is nearer.
+    if (ally->helping.by != 0 && ally->helping.by != snap.self)
+        return Verdict::Taken;
+    if (ally->giving.healing && ally->giving.by != snap.self)
+        return Verdict::BeingHealed;
+    if (snap.helpUpResting)
+        return Verdict::HelpUpResting;
+    // Help up only within a step or two; Run to help up as far as the
+    // follower can be drawn through the fight.
+    const float reach = RunsToHelp(kind) ? (std::max)(snap.helpUpReach, snap.helpUpRunReach) : snap.helpUpReach;
+    if (reach <= 0.0f || ally->distance > reach)
+        return Verdict::OutOfReach;
+    if (snap.stamina.current < snap.helpUpStaminaCost)
+        return Verdict::TooTired;
+    return Verdict::Fired;
+}
+
 // What goes on cooldown when this action fires. The action, its form and
 // its target, so that healing the player does not block healing an ally --
 // except Attack and the blows, which are keyed by the action alone: the
@@ -896,6 +982,10 @@ Verdict Availability(const Action &a, const Snapshot &snap, const EvalContext &c
         gate = AttackAvailability(snap, target);
     else if (IsBlow(a.kind))
         gate = BlowAvailability(a, snap, target);
+    else if (IsGive(a.kind))
+        gate = GiveAvailability(snap, target);
+    else if (IsHelpUp(a.kind))
+        gate = HelpUpAvailability(a.kind, snap, target);
     if (gate != Verdict::Fired)
         return gate;
 
@@ -958,7 +1048,7 @@ bool Run(const Rule &rule, std::size_t from, int ruleIndex, ActorId subject, Act
             // The step carries the bottle or gem a policy chose, so the
             // game side has only to consume it.
             Action resolved = a;
-            resolved.form = ChosenForm(a, snap);
+            resolved.form = ChosenForm(a, snap, target);
             decision.step = Decision::Step{resolved, target, subject};
             // The one cooldown there is: the ACTION goes on cooldown for as
             // long as its effect takes to show, and every rule that uses it
@@ -1265,7 +1355,7 @@ const char *Explain(Verdict v, ActionKind action) noexcept
         // An "any" is narrower than the bag: a follower with six health
         // potions and no Fortify carries plenty and still has nothing this
         // rule can drink, so it says which.
-        if (IsConsume(action))
+        if (IsConsume(action) || IsGive(action))
             return IsAny(action) ? N_("carries nothing that buffs") : N_("none in inventory");
         switch (action)
         {
@@ -1298,6 +1388,17 @@ const char *Explain(Verdict v, ActionKind action) noexcept
     case Verdict::NoTarget:
         if (action == ActionKind::Attack || IsBlow(action))
             return N_("no enemy to point at");
+        if (IsGive(action))
+            return N_("no one of the party to give it to");
+        if (IsHelpUp(action))
+            return N_("no one of the party to help up");
+        return ToString(v);
+
+    case Verdict::OutOfReach:
+        if (IsGive(action))
+            return N_("too far away to hand it over");
+        if (IsHelpUp(action))
+            return N_("too far away to help them up");
         return ToString(v);
 
     case Verdict::NoMeleeWeapon:
@@ -1388,6 +1489,20 @@ const char *ToString(Verdict v) noexcept
         return N_("shout on cooldown, waiting");
     case Verdict::PowerUsed:
         return N_("power already used today");
+    case Verdict::Taken:
+        return N_("someone else is seeing to them");
+    case Verdict::BeingHealed:
+        return N_("someone is casting a heal at them");
+    case Verdict::TargetDown:
+        return N_("they are bleeding out: a potion is not for the fallen");
+    case Verdict::NotDown:
+        return N_("they are not down");
+    case Verdict::HelpedThisFight:
+        return N_("already helped up once this fight");
+    case Verdict::TooTired:
+        return N_("too tired to help them up");
+    case Verdict::HelpUpResting:
+        return N_("catching breath after a failed attempt");
     case Verdict::InvalidCondition:
         return N_("invalid condition");
     case Verdict::Queued:
@@ -1450,6 +1565,20 @@ const char *WireName(Verdict v) noexcept
         return "recovering";
     case Verdict::PowerUsed:
         return "power-used";
+    case Verdict::Taken:
+        return "taken";
+    case Verdict::BeingHealed:
+        return "being-healed";
+    case Verdict::TargetDown:
+        return "target-down";
+    case Verdict::NotDown:
+        return "not-down";
+    case Verdict::HelpedThisFight:
+        return "helped-this-fight";
+    case Verdict::TooTired:
+        return "too-tired";
+    case Verdict::HelpUpResting:
+        return "help-up-resting";
     case Verdict::InvalidCondition:
         return "invalid-condition";
     case Verdict::Queued:

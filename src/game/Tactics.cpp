@@ -7,9 +7,11 @@
 #include "core/Vocabulary.h"
 #include "game/Actions.h"
 #include "game/AiScore.h"
+#include "game/Approach.h"
 #include "game/Blows.h"
 #include "game/CombatStyles.h"
 #include "game/EffectRows.h"
+#include "game/HelpUp.h"
 #include "game/Log.h"
 #include "game/Packages.h"
 #include "game/Pins.h"
@@ -251,7 +253,10 @@ const ft::RuleSet kNoRules;
 bool MidRequest(const RE::Actor *actor)
 {
     const bool casting = actor->IsPlayerRef() ? IsPlayerMidCast() : IsMidCast(actor);
-    return casting || IsMidBlow(actor);
+    // A follower walking over to hand a potion (game/Approach.h): a cast
+    // begun on the way would hold them where they stand.
+    // Or staying by one of the party to raise them (game/HelpUp.h).
+    return casting || IsMidBlow(actor) || IsApproaching(actor) || IsHelpingUp(actor);
 }
 
 ft::Capabilities RuntimeCapabilities(const RE::Actor *actor)
@@ -438,6 +443,8 @@ void FillTactics(RE::Actor *actor, FollowerView &v, ft::Moment moment)
     FillMagic(actor, v);
     v.spells = ScanCastableSpells(actor);
     v.consumables = ScanCarriedConsumables(actor);
+    v.givingPotion = IsApproaching(actor);
+    v.helpingUp = IsHelpingUp(actor);
     v.peers.clear();
     // The party but this page's actor: the player, and the followers near.
     std::vector<RE::Actor *> others;
@@ -1038,6 +1045,10 @@ void Tick()
     // Armed cast requests are withdrawn from here, whether or not anyone is
     // still fighting: a request must not outlive the moment it was made for.
     TickPackages(now, followers);
+    // A walk to give a potion is stepped here too, fighting or not: one must
+    // not outlive the fight it was for (game/Approach.h).
+    TickApproaches(now);
+    TickHelpUps(now);
 
     // Who is still theirs, and who of those is here. The walk above finds
     // high actors only, so a follower in another cell is absent from it

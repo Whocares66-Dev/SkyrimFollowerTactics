@@ -21,6 +21,14 @@
 namespace ft::game::addr
 {
 
+// CombatController's add-an-area: appends to the controller's list of
+// combat areas and takes one reference, with no lock. What the engine
+// calls after building a Hold Position area (33259 on AE) and the
+// controller's default one (33214); CombatArea.cpp adds ours through it.
+// Read on 1.6.1170 only (2026-12-04): SE's ID is not known yet, so it is
+// 0 here and asked for on AE alone; SE appends by hand (dev/VERSIONS.md).
+inline constexpr REL::RelocationID kAddCombatArea{0, 33280};
+
 // TESPackage::CreatePackage(PACKAGE_TYPE): the engine's own factory for a
 // runtime package record (dev/MAGIC.md "Forms at runtime").
 inline constexpr REL::RelocationID kCreatePackage{28732, 29496};

@@ -549,6 +549,11 @@ std::string WriteSettings(const Settings &settings)
     j["variedAiChoices"] = settings.variedAiChoices;
     j["selfDamageSpells"] = settings.selfDamageSpells;
     j["manageCombatStyle"] = settings.manageCombatStyle;
+    j["giveApproach"] = settings.giveApproach;
+    j["giveApproachReach"] = settings.approach.reach;
+    j["giveApproachMaxSeconds"] = settings.approach.maxSeconds;
+    j["giveApproachRestSeconds"] = settings.approach.restSeconds;
+    j["giveApproachTries"] = settings.approach.tries;
     return j.dump(2);
 }
 
@@ -565,6 +570,12 @@ std::optional<Settings> ReadSettings(std::string_view text)
     s.variedAiChoices = Bool(j, "variedAiChoices").value_or(s.variedAiChoices);
     s.selfDamageSpells = Bool(j, "selfDamageSpells").value_or(s.selfDamageSpells);
     s.manageCombatStyle = Bool(j, "manageCombatStyle").value_or(s.manageCombatStyle);
+    s.giveApproach = Bool(j, "giveApproach").value_or(s.giveApproach);
+    s.approach.reach = static_cast<float>(Num(j, "giveApproachReach").value_or(s.approach.reach));
+    s.approach.maxSeconds = Num(j, "giveApproachMaxSeconds").value_or(s.approach.maxSeconds);
+    s.approach.restSeconds = Num(j, "giveApproachRestSeconds").value_or(s.approach.restSeconds);
+    s.approach.tries = static_cast<int>(Num(j, "giveApproachTries").value_or(s.approach.tries));
+    s.approach = s.approach.Clamped();
     return s;
 }
 

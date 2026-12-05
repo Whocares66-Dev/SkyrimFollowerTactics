@@ -1,8 +1,11 @@
 #include "game/Actions.h"
 
 #include "core/Routes.h"
+#include "core/Snapshot.h"
+#include "game/Approach.h"
 #include "game/Bag.h"
 #include "game/Blows.h"
+#include "game/HelpUp.h"
 #include "game/Log.h"
 #include "game/Packages.h"
 #include "game/Pins.h"
@@ -82,6 +85,74 @@ ActionResult Consume(RE::Actor *actor, RE::TESBoundObject *item)
                               /*forceEquip*/ false,
                               /*playSounds*/ false,
                               /*applyNow*/ false);
+    return ActionResult::Performed;
+}
+
+// Hand a potion to another of the party: one bottle out of the giver's bag,
+// its effects applied to the one given to on the spot. Not drunk through
+// the equip call Consume uses, deliberately: potion-animation mods
+// (Ultimate Animated Potions NG and its kin) hook a call inside
+// ActorEquipManager::EquipObject, and on that path the player would be
+// stopped mid-fight to play a drinking animation, the dose would land at the
+// animation's event rather than now, and with their spam guard on a second
+// bottle would be refused without a word. Cast instead, from the recipient's
+// own instant caster at themself, the giver blamed: the effects are the
+// bottle's own magnitudes -- what was brewed into it, so the brewer's
+// alchemy perks are in it -- and they run as alchemy (their spell is the
+// potion), so the next give and the next drink see them in force.
+//
+// Not counted as a potion drunk by the game's statistics, and nothing that
+// listens for the equip hears it: the one given to never drank it.
+ActionResult GiveNow(RE::Actor *giver, RE::AlchemyItem *potion, ft::ActorId targetId)
+{
+    if (!potion || potion->IsPoison() || potion->IsFood())
+        return ActionResult::MissingItem;
+    auto *target = targetId ? RE::TESForm::LookupByID<RE::Actor>(targetId) : nullptr;
+    if (!target || target == giver || target->IsDead())
+        return ActionResult::NoTarget;
+    // Gone down since the rule fired -- on a walk's last step: a bottle
+    // is not for the fallen (core's GiveAvailability).
+    if (const auto *state = target->AsActorState(); state && state->IsBleedingOut())
+        return ActionResult::NoTarget;
+    // The snapshot said so a moment ago; the bag is asked again here so a
+    // bottle drunk or dropped since is not given for free.
+    if (CarriedOf(giver, potion).count <= 0)
+        return ActionResult::MissingItem;
+    auto *caster = target->GetMagicCaster(RE::MagicSystem::CastingSource::kInstant);
+    if (!caster)
+        return ActionResult::NoTarget;
+
+    giver->RemoveItem(potion, 1, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
+    caster->CastSpellImmediate(potion, /*noHitEffectArt*/ false, target, /*effectiveness*/ 1.0f,
+                               /*hostileEffectivenessOnly*/ false, /*magnitudeOverride*/ 0.0f, giver);
+
+    // The bottle's own sound, where the one given to stands; the generic one
+    // as a UI sound for the player when the record has none.
+    bool played = false;
+    if (auto *sound = potion->data.consumptionSound)
+    {
+        if (auto *audio = RE::BSAudioManager::GetSingleton())
+        {
+            RE::BSSoundHandle handle;
+            if (audio->GetSoundHandle(handle, sound))
+            {
+                if (auto *body = target->GetCurrent3D())
+                    handle.SetObjectToFollow(body);
+                played = handle.Play();
+            }
+        }
+    }
+    if (!played && target->IsPlayerRef())
+        RE::PlaySound("ITMPotionUse");
+
+    log::actions.event(log::Level::Info, "potion.given", giver,
+                       {{"potionFormId", log::Id(potion->GetFormID())},
+                        {"potionName", log::NameOf(potion)},
+                        {"toFormId", log::Id(target->GetFormID())},
+                        {"toName", log::NameOf(target)}},
+                       "{} gave {} to {}", Describe(giver), log::NameOf(potion), Describe(target));
+    // Every other give to them stands back a moment (game/Approach.h).
+    NoteGiven(giver->GetFormID(), target->GetFormID());
     return ActionResult::Performed;
 }
 
@@ -358,7 +429,9 @@ const char *ToString(ActionResult r) noexcept
     case ActionResult::Busy:
         return "a cast or a blow of theirs is still in flight";
     case ActionResult::NoTarget:
-        return "the spell needs a target and there is no one to fight";
+        return "the action needs a target and there is no one for it";
+    case ActionResult::CannotReach:
+        return "too far to hand it over, and the giver could not be drawn to them";
     }
     return "?";
 }
@@ -578,6 +651,20 @@ ActionResult Blow(RE::Actor *actor, const ft::Action &action, ft::ActorId target
 
 } // namespace
 
+// The look of it, still to come: a gesture of the giver handing the bottle
+// over, which would hold the hand-over to its own frame. Does nothing yet,
+// so a potion changes hands at once. A GPMA + OAR hand-over was built and
+// set aside on the branch give-gesture (2026-12-04).
+static void PresentHandOver([[maybe_unused]] RE::Actor *giver, [[maybe_unused]] std::uint32_t targetId)
+{
+}
+
+ActionResult HandOver(RE::Actor *giver, std::uint32_t potionForm, std::uint32_t targetId)
+{
+    PresentHandOver(giver, targetId);
+    return GiveNow(giver, RE::TESForm::LookupByID<RE::AlchemyItem>(potionForm), targetId);
+}
+
 ActionResult Execute(const ft::Action &action, ft::ActorId target, RE::Actor *actor, int ruleIndex,
                      std::string_view ruleName, ft::Layer layer)
 {
@@ -596,6 +683,21 @@ ActionResult Execute(const ft::Action &action, ft::ActorId target, RE::Actor *ac
         return ActionResult::NoSuchAction;
     case ft::Route::Consume:
         return Consume(actor, Consumable(action.form));
+    case ft::Route::Give: {
+        // Within a hand's reach it is handed over now; further, the giver
+        // walks over first and hands it on arrival (game/Approach.h). The
+        // evaluator fired it only within the approach reach.
+        auto *to = target ? RE::TESForm::LookupByID<RE::Actor>(target) : nullptr;
+        if (to && actor->GetPosition().GetDistance(to->GetPosition()) > ft::Snapshot::kDefaultGiveReach)
+            return RequestApproach(actor, action.form, to, ruleIndex, ruleName);
+        return HandOver(actor, action.form, target);
+    }
+    case ft::Route::HelpUp: {
+        // Within a step or two -- the evaluator fired it only so -- the
+        // helper stays by them for a moment and they stand (game/HelpUp.h).
+        auto *to = target ? RE::TESForm::LookupByID<RE::Actor>(target) : nullptr;
+        return RequestHelpUp(actor, to, ft::RunsToHelp(action.kind), ruleIndex, ruleName);
+    }
     case ft::Route::ApplyPoison: {
         auto *poison = RE::TESForm::LookupByID<RE::AlchemyItem>(action.form);
         return ApplyPoison(actor, poison && poison->IsPoison() ? poison : nullptr);

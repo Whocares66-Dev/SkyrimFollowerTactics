@@ -43,6 +43,13 @@ enum class Verdict : std::uint8_t
     Casting,          // a cast rule, while the follower is mid-cast on a spell of their own: it waits
     Recovering,       // a shout rule, while the voice is still recovering from the last shout: it waits
     PowerUsed,        // a greater power used today: once a day, until the day turns
+    Taken,            // a give to one of the party another giver is seeing to (core/Approach.h)
+    BeingHealed,      // a give to one of the party someone is casting a heal at (core/Approach.h, GiveClaim)
+    TargetDown,       // a give to one of the party who is bleeding out: a bottle is not for the fallen
+    NotDown,          // a help up to one of the party who is not bleeding out
+    HelpedThisFight,  // a help up to one raised once already this fight
+    TooTired,         // a help up the helper has not the stamina for
+    HelpUpResting,    // a help up while the helper fights on after an attempt given up
     InvalidCondition, // this subject/predicate pair is not answerable at all
     Queued,           // an edge rule whose list waits behind another's on the same edge
     NotReached,       // an earlier rule already fired
@@ -76,7 +83,9 @@ struct Binding
 // Charge policy the gem sized to the weapon in need -- 0 for none. The
 // Decision's step carries the resolved form, so the game side has only to
 // consume it.
-[[nodiscard]] std::uint32_t ChosenForm(const Action &a, const Snapshot &snap);
+// A potion to give is chosen against what runs on `target`, the one it
+// would be given to; everything else ignores it.
+[[nodiscard]] std::uint32_t ChosenForm(const Action &a, const Snapshot &snap, ActorId target = 0);
 
 struct EvalContext
 {
