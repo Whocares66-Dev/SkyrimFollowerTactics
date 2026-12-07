@@ -821,3 +821,20 @@ TEST_CASE("a negation is asked of every subject that is one actor", "[not]")
         REQUIRE(d.targetId() == kEnemy);
     }
 }
+
+TEST_CASE("swimming is a status of anyone, in either list", "[conditions][status]")
+{
+    // Unlike bleeding out or staggered, swimming does not stop the actor
+    // acting on their own rule: a potion can still be drunk.
+    for (std::size_t i = 0; i < static_cast<std::size_t>(SubjectKind::COUNT); ++i)
+        REQUIRE(IsStatusValidFor(static_cast<SubjectKind>(i), StatusKind::Swimming));
+    REQUIRE(IsStatusValidIn(Moment::Idle, StatusKind::Swimming));
+    REQUIRE(IsStatusValidIn(Moment::Combat, StatusKind::Swimming));
+
+    Snapshot s = Party();
+    Rule r = About(SubjectKind::Player, PredicateKind::Status);
+    r.statusKind = StatusKind::Swimming;
+    REQUIRE_FALSE(EvaluateCondition(r, s));
+    Player(s).traits.Set(StatusKind::Swimming);
+    REQUIRE(EvaluateCondition(r, s).id == kPlayerFormID);
+}

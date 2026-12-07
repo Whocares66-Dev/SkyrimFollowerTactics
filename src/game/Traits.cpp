@@ -536,6 +536,8 @@ ft::ActorTraits ReadTraits(RE::Actor *actor)
             traits.Set(ft::StatusKind::Staggered);
         if (state->IsBleedingOut())
             traits.Set(ft::StatusKind::BleedingOut);
+        if (state->IsSwimming())
+            traits.Set(ft::StatusKind::Swimming);
     }
     if (runtime.combatController && runtime.combatController->IsFleeing())
         traits.Set(ft::StatusKind::Fleeing);

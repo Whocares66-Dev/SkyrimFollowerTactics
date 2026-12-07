@@ -193,7 +193,7 @@ constexpr std::array<Entry<BodyPart>, 9> kBodyParts{{
 }};
 
 // A status, as the rule names it and as the menu shows it.
-constexpr std::array<Entry<StatusKind>, 19> kStatuses{{
+constexpr std::array<Entry<StatusKind>, 20> kStatuses{{
     {StatusKind::Poisoned, "poisoned", N_("Poisoned")},
     {StatusKind::Burning, "burning", N_("Burning")},
     {StatusKind::Frostbitten, "frostbitten", N_("Frostbitten")},
@@ -207,6 +207,7 @@ constexpr std::array<Entry<StatusKind>, 19> kStatuses{{
     {StatusKind::Blocking, "blocking", N_("Blocking")},
     {StatusKind::Casting, "casting", N_("Casting")},
     {StatusKind::Sneaking, "sneaking", N_("Sneaking")},
+    {StatusKind::Swimming, "swimming", N_("Swimming")},
     {StatusKind::Diseased, "diseased", N_("Diseased")},
     {StatusKind::Bleeding, "bleeding", N_("Bleeding")},
     {StatusKind::Rallied, "rallied", N_("Rallied")},

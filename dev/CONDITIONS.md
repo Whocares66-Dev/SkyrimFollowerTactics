@@ -57,6 +57,7 @@ All from the actor, per tick. "Effect" means a walk of
 | blocking | `Actor::IsBlocking()` | high |
 | casting | a `magicCasters[]` slot in `kCharging`/`kCasting` | medium |
 | sneaking | `Actor::IsSneaking()` | high, already read |
+| swimming | `ActorState::IsSwimming()`, `actorState1.swimming`: the swimming locomotion state, so deep water and not wading (added 2026-12-06, from PR #28) | high by the header, not yet seen in play |
 | diseased | an effect whose `spell->GetSpellType()` is `kDisease` (added 2026-09-18) | medium: vanilla diseases are Disease-type spells and show as active effects; not yet seen in play |
 | bleeding | an effect whose base effect is a bleed: Skyrim.esm's `PerkBleedingDamage` 0x0C367A, any effect of its name, the Targe of the Blooded's 0x10582C, or any carrying the keyword `MAG_MagicDamageBleed` (added 2026-09-25, issue #1) | medium: seen in play 2026-09-25 for the Targe's (the player's bash, read by a follower's `Enemy: Bleeding`); the axes', by name and by keyword not yet; see below |
 | rallied | an effect of archetype `kRally` in a spell with no hostile or detrimental effect, or any effect of Skyrim.esm's Call to Arms (0x07E8DD) or its scroll (0x0A44BE) (added 2026-09-26 on `wip-influence-statuses`) | medium: read from the records, not yet seen in play; see below |
