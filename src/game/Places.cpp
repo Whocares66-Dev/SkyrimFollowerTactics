@@ -1,5 +1,6 @@
 #include "game/Places.h"
 
+#include "core/GameText.h"
 #include "core/Places.h"
 #include "core/Vocabulary.h"
 #include "core/Weather.h"
@@ -407,7 +408,7 @@ std::string HoldName(std::uint32_t form)
 {
     const auto *location = form ? RE::TESForm::LookupByID<RE::BGSLocation>(form) : nullptr;
     const char *full = location ? location->GetFullName() : nullptr;
-    std::string name = full ? full : "";
+    std::string name = GameText(full);
     if (!name.empty())
         name[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(name[0])));
     return name;

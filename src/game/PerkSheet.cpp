@@ -7,6 +7,7 @@
 #include "core/Blows.h"
 #include "core/CustomSkills.h"
 #include "core/Effects.h"
+#include "core/GameText.h"
 #include "core/I18n.h"
 #include "core/Names.h"
 #include "core/Party.h"
@@ -743,7 +744,7 @@ std::vector<ft::PerkTreeView> BuildPerkTrees(RE::Actor *actor)
         tree.key = static_cast<std::uint32_t>(i) + 1;
         tree.skill = i;
         const char *name = info->GetFullName();
-        tree.name = name && *name ? name : (info->enumName ? info->enumName : "?");
+        tree.name = name && *name ? GameText(name) : (info->enumName ? info->enumName : "?");
         tree.level = actor->IsPlayerRef() ? owner->GetBaseActorValue(value) : owner->GetPermanentActorValue(value);
         tree.current = owner->GetActorValue(value);
         tree.value = Fmt("%.0f", tree.level);
@@ -899,7 +900,7 @@ std::vector<PerkPage> BuildPerkPages(RE::Actor *actor)
                 const bool held = actor->HasPerk(entry.perk);
                 if (held ? entry.perk->nextPerk && actor->HasPerk(entry.perk->nextPerk) : entry.rank != 1)
                     continue;
-                page(entry.perk, entry.rank, entry.ranks, skillName ? skillName : "");
+                page(entry.perk, entry.rank, entry.ranks, GameText(skillName));
             }
         }
     }
@@ -1121,7 +1122,8 @@ std::vector<SheetSection> BuildSkillSheet(RE::Actor *actor)
             // Magic, and the skill menu, the Thief Stone and every player
             // put it under the Thief. The constellation wins.
             const std::uint32_t category = value == AV::kAlchemy ? 3u : info->unk124;
-            found.push_back({name && *name ? name : (info->enumName ? info->enumName : "?"), value, category});
+            found.push_back(
+                {name && *name ? GameText(name) : (info->enumName ? info->enumName : "?"), value, category});
         }
     }
     ft::SortByName(found, [](const auto &item) -> std::string_view { return item.name; });

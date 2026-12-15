@@ -1,6 +1,7 @@
 #include "Log.h"
 
 #include "core/Archive.h"
+#include "core/GameText.h"
 #include "core/LogSettings.h"
 #include "core/Sessions.h"
 
@@ -134,7 +135,7 @@ std::string NameOf(RE::Actor *actor)
     if (!actor)
         return "<none>";
     const char *name = actor->GetDisplayFullName();
-    return (name && *name) ? name : "<unnamed>";
+    return (name && *name) ? GameText(name) : "<unnamed>";
 }
 
 std::string NameOf(const RE::TESForm *form)
@@ -142,7 +143,7 @@ std::string NameOf(const RE::TESForm *form)
     if (!form)
         return "<none>";
     const char *name = form->GetName();
-    return (name && *name) ? name : "<unnamed>";
+    return (name && *name) ? GameText(name) : "<unnamed>";
 }
 
 namespace

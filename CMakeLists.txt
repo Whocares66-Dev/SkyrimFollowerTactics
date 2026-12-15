@@ -163,6 +163,7 @@ add_library(
     src/core/EventRing.cpp
     src/core/GraphEvents.cpp
     src/core/Files.cpp
+    src/core/GameText.cpp
     src/core/HitKinds.cpp
     src/core/HitTable.cpp
     src/core/I18n.cpp

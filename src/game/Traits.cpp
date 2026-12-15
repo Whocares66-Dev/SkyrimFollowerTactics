@@ -7,6 +7,7 @@
 #include "core/Blows.h"
 #include "core/CustomSkills.h"
 #include "core/Effects.h"
+#include "core/GameText.h"
 #include "core/I18n.h"
 #include "core/Party.h"
 #include "core/Reach.h"
@@ -498,9 +499,9 @@ ft::ActorTraits ReadTraits(RE::Actor *actor)
                 {
                     const char *name = base->GetFullName();
                     const bool hidden = base->data.flags.any(RE::EffectSetting::EffectSettingData::Flag::kHideInUI);
-                    traits.running.push_back({hidden || !name ? std::string() : std::string(name),
-                                              ae->effect->effectItem.magnitude, ae->spell->GetFormID(),
-                                              base->GetFormID(), ae->flags.any(RE::ActiveEffect::Flag::kDual)});
+                    traits.running.push_back({hidden ? std::string() : GameText(name), ae->effect->effectItem.magnitude,
+                                              ae->spell->GetFormID(), base->GetFormID(),
+                                              ae->flags.any(RE::ActiveEffect::Flag::kDual)});
                 }
                 // A hidden one counts: Master of the Mind's, for the undead,
                 // daedra and automatons, are hidden. One that fails the

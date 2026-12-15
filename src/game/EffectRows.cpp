@@ -7,6 +7,7 @@
 #include "core/Blows.h"
 #include "core/CustomSkills.h"
 #include "core/Effects.h"
+#include "core/GameText.h"
 #include "core/I18n.h"
 #include "core/Names.h"
 #include "core/Party.h"
@@ -160,7 +161,7 @@ SheetRow EffectEntryRow(const RE::Effect &effect, float magnitude, const Conditi
     // its perk bonuses as extra hidden entries of one value, and the name
     // is what tells them apart (2026-09-11).
     const char *called = base->GetName();
-    std::string name = called && *called ? called : TypeWord(base);
+    std::string name = called && *called ? GameText(called) : TypeWord(base);
     std::string amount;
     const auto duration = effect.effectItem.duration;
     if (MovesValue(base))
@@ -193,7 +194,7 @@ SheetRow EffectEntryRow(const RE::Effect &effect, float magnitude, const Conditi
         // bound.
         amount = TypeWord(base);
         if (const auto *named = base->data.associatedForm; named && named->GetName() && *named->GetName())
-            amount += std::string(" ") + named->GetName();
+            amount += " " + GameText(named->GetName());
         if (magnitude != 0.0f)
             amount += " " + Fmt("%g", magnitude);
     }
@@ -341,7 +342,7 @@ std::vector<EffectRow> ScanActiveEffects(RE::Actor *actor)
         // effect lands, and Adamant's Bastion asks there whether the cast
         // was dual, which reads false ever after (dev/CONDITIONS.md 10).
         row.active = !ae->flags.any(RE::ActiveEffect::Flag::kInactive, RE::ActiveEffect::Flag::kDispelled);
-        row.name = name;
+        row.name = GameText(name);
         row.magnitude = ae->magnitude;
         row.duration = ae->duration;
         row.remaining = ae->duration > 0.0f ? ae->duration - ae->elapsedSeconds : -1.0f;
@@ -360,7 +361,7 @@ std::vector<EffectRow> ScanActiveEffects(RE::Actor *actor)
             else
                 row.linkForm = ae->spell->GetFormID();
             if (row.source.empty() && ae->spell->GetName())
-                row.source = ae->spell->GetName();
+                row.source = GameText(ae->spell->GetName());
         }
 
         // The page: one row, in the table the item page lists its effects
@@ -388,7 +389,7 @@ std::vector<EffectRow> ScanActiveEffects(RE::Actor *actor)
             // Whoever cast it, when it was not the follower: the player's
             // Courage, an enemy's Fury.
             if (caster && caster.get() != actor && caster->GetName() && *caster->GetName())
-                line.link = TrFormat("{} ({})", line.link, caster->GetName());
+                line.link = TrFormat("{} ({})", line.link, GameText(caster->GetName()));
             line.form = row.linkForm;
             page.rows.push_back(std::move(line));
             row.detail.push_back(std::move(page));
@@ -547,14 +548,14 @@ std::string ConditionCall(const RE::CONDITION_ITEM_DATA &data, const std::string
             const bool byEditorID = form->Is(RE::FormType::Perk) || !formName || !*formName;
             args.push_back(form->IsPlayerRef()                   ? Tr("Player")
                            : byEditorID && editorID && *editorID ? editorID
-                           : formName && *formName               ? formName
+                           : formName && *formName               ? GameText(formName)
                                                                  : HexId(form->GetFormID()));
         }
         else if (typed && type == RE::SCRIPT_PARAM_TYPE::kActorValue)
         {
             auto *list = RE::ActorValueList::GetSingleton();
             auto *info = list ? list->GetActorValueInfo(static_cast<RE::ActorValue>(raw)) : nullptr;
-            args.push_back(info && info->GetFullName() && *info->GetFullName() ? info->GetFullName()
+            args.push_back(info && info->GetFullName() && *info->GetFullName() ? GameText(info->GetFullName())
                                                                                : std::to_string(raw));
         }
         else
@@ -591,7 +592,7 @@ std::string ConditionCall(const RE::CONDITION_ITEM_DATA &data, const std::string
         if (ref && ref->IsPlayerRef())
             call = TrFormat("{} on {}", call, Tr("Player"));
         else if (ref && ref->GetDisplayFullName() && *ref->GetDisplayFullName())
-            call = TrFormat("{} on {}", call, ref->GetDisplayFullName());
+            call = TrFormat("{} on {}", call, GameText(ref->GetDisplayFullName()));
         else
             call = TrFormat("{} on {}", call, ref ? HexId(ref->GetFormID()) : std::string(Tr("Reference")));
         break;
@@ -622,7 +623,7 @@ std::string PartyName(RE::TESObjectREFR *ref)
     if (ref->IsPlayerRef())
         return Tr("Player");
     const char *name = ref->GetDisplayFullName();
-    return name && *name ? name : HexId(ref->GetFormID());
+    return name && *name ? GameText(name) : HexId(ref->GetFormID());
 }
 
 } // namespace

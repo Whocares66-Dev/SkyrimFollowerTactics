@@ -1,5 +1,6 @@
 #include "game/Sheet.h"
 
+#include "core/GameText.h"
 #include "core/I18n.h"
 
 #include <cstdio>
@@ -24,13 +25,13 @@ SheetRow Row(std::string label, std::string value)
 
 std::string NameOr(const RE::TESForm *form, const char *fallback)
 {
-    return form && form->GetName() && *form->GetName() ? form->GetName() : fallback;
+    return form && form->GetName() && *form->GetName() ? GameText(form->GetName()) : fallback;
 }
 
 std::string NameOr(RE::TESObjectREFR *ref, const char *fallback)
 {
     const char *name = ref ? ref->GetDisplayFullName() : nullptr;
-    return name && *name ? name : fallback;
+    return name && *name ? GameText(name) : fallback;
 }
 
 SheetRow EquippedRow(bool pinned)
