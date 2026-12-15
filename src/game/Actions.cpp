@@ -1,5 +1,6 @@
 #include "game/Actions.h"
 
+#include "core/GameText.h"
 #include "core/Routes.h"
 #include "game/Bag.h"
 #include "game/Blows.h"
@@ -68,7 +69,7 @@ ActionResult Consume(RE::Actor *actor, RE::TESBoundObject *item)
                     running += fmt::format("{}{:.2f} (record {:.2f}) from {}", running.empty() ? "" : ", ",
                                            ae.magnitude, ae.effect->effectItem.magnitude, log::NameOf(ae.spell));
             });
-            text += fmt::format("{}{} {:.2f} (in force: {})", text.empty() ? "" : "; ", name,
+            text += fmt::format("{}{} {:.2f} (in force: {})", text.empty() ? "" : "; ", GameText(name),
                                 effect->effectItem.magnitude, running.empty() ? std::string("none") : running);
         }
         log::actions.debug("{} takes {}: {}", Describe(actor), log::NameOf(item), text);

@@ -38,6 +38,7 @@ add_executable(
     test_evaluator.cpp
     test_eventring.cpp
     test_files.cpp
+    test_gametext.cpp
     test_graphevents.cpp
     test_replay.cpp
     test_routes.cpp

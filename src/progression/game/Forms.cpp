@@ -1,5 +1,7 @@
 #include "progression/game/Forms.h"
 
+#include "core/GameText.h"
+
 namespace fp::game
 {
 
@@ -43,7 +45,7 @@ std::string NameOf(const RE::TESForm *form, std::string_view fallback)
     if (!form)
         return std::string(fallback);
     const char *name = form->GetName();
-    return (name && *name) ? std::string(name) : std::string(fallback);
+    return (name && *name) ? ft::GameText(name) : std::string(fallback);
 }
 
 std::string NameOf(RE::Actor *actor, std::string_view fallback)
@@ -51,7 +53,7 @@ std::string NameOf(RE::Actor *actor, std::string_view fallback)
     if (!actor)
         return std::string(fallback);
     if (const char *name = actor->GetDisplayFullName(); name && *name)
-        return name;
+        return ft::GameText(name);
     return NameOf(actor->GetActorBase(), fallback);
 }
 

@@ -7,6 +7,7 @@
 #include "core/Blows.h"
 #include "core/CustomSkills.h"
 #include "core/Effects.h"
+#include "core/GameText.h"
 #include "core/I18n.h"
 #include "core/Party.h"
 #include "core/Reach.h"
@@ -127,7 +128,7 @@ ft::ItemVariant VariantOf(const RE::ExtraDataList *list)
     // to a tempered item the first time it draws it, with no text in it.
     if (const auto *text = static_cast<const RE::ExtraTextDisplayData *>(list->GetByType(T::kTextDisplayData));
         text && text->IsPlayerSet() && text->displayName.c_str())
-        variant.label = text->displayName.c_str();
+        variant.label = GameText(text->displayName.c_str());
     return variant;
 }
 namespace

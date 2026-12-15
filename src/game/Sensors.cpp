@@ -3,6 +3,7 @@
 #include "core/Blows.h"
 #include "core/CustomSkills.h"
 #include "core/Effects.h"
+#include "core/GameText.h"
 #include "core/I18n.h"
 #include "core/Party.h"
 #include "core/Reach.h"
@@ -111,7 +112,7 @@ std::vector<ft::RunningEffect> RunningEffects(RE::Actor *actor)
         // "eat the strongest" ate one every few seconds (2026-09-24).
         const char *name = ae.effect->baseEffect->GetFullName();
         if (name && *name)
-            out.push_back({name, ae.effect->effectItem.magnitude});
+            out.push_back({GameText(name), ae.effect->effectItem.magnitude});
     });
     return out;
 }

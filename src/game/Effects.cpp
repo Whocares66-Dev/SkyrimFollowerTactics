@@ -7,6 +7,7 @@
 #include "core/Blows.h"
 #include "core/CustomSkills.h"
 #include "core/Effects.h"
+#include "core/GameText.h"
 #include "core/I18n.h"
 #include "core/Names.h"
 #include "core/Party.h"
@@ -118,7 +119,7 @@ std::vector<ft::PotionStock::Effect> ConsumableEffects(RE::Actor *actor, RE::Mag
         const bool lands = kind == ft::ConsumableKind::Poison || LandsOn(*effect, item, actor, actor, false);
         if (anyLands)
             *anyLands = *anyLands || lands;
-        seen.push_back({name ? name : "", effect->effectItem.magnitude, static_cast<float>(effect->effectItem.duration),
+        seen.push_back({GameText(name), effect->effectItem.magnitude, static_cast<float>(effect->effectItem.duration),
                         ShapeOf(base, static_cast<float>(effect->effectItem.duration)), lands});
     }
     // Which of them the rules see, and an ingredient's first effect alone,

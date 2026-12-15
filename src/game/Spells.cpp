@@ -7,6 +7,7 @@
 #include "core/Blows.h"
 #include "core/CustomSkills.h"
 #include "core/Effects.h"
+#include "core/GameText.h"
 #include "core/I18n.h"
 #include "core/Names.h"
 #include "core/Party.h"
@@ -265,7 +266,7 @@ std::vector<SpellOption> ScanCastableSpells(RE::Actor *actor)
                     continue;
                 const auto *word = shout->variations[0].spell;
                 const bool self = word && word->GetDelivery() == RE::MagicSystem::Delivery::kSelf;
-                out.push_back(SpellOption{shout->GetFormID(), shout->GetName(), self, false, false, false,
+                out.push_back(SpellOption{shout->GetFormID(), GameText(shout->GetName()), self, false, false, false,
                                           SpellOption::Kind::Shout});
             }
         }

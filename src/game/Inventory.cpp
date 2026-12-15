@@ -1,5 +1,6 @@
 #include "game/Inventory.h"
 
+#include "core/GameText.h"
 #include "core/I18n.h"
 #include "core/Names.h"
 
@@ -338,7 +339,7 @@ void Classify(RE::Actor *actor, RE::TESBoundObject *object, RE::InventoryEntryDa
         {
             const char *name = effect->baseEffect->GetFullName();
             if (name && *name)
-                return name;
+                return GameText(name);
         }
         return "";
     };
@@ -577,7 +578,7 @@ void DescribeStack(RE::Actor *actor, RE::TESBoundObject *object, RE::InventoryEn
     item.form = object->GetFormID();
     item.stack = stack;
     item.variant = variant;
-    item.name = entry && entry->GetDisplayName() ? entry->GetDisplayName() : NameOf(object);
+    item.name = entry && entry->GetDisplayName() ? GameText(entry->GetDisplayName()) : NameOf(object);
     if (!IsListed(object))
         return;
 

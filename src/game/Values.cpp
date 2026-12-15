@@ -7,6 +7,7 @@
 #include "core/Blows.h"
 #include "core/CustomSkills.h"
 #include "core/Effects.h"
+#include "core/GameText.h"
 #include "core/I18n.h"
 #include "core/Party.h"
 #include "core/Reach.h"
@@ -83,7 +84,7 @@ WornSource WornSourceOf(RE::Actor *actor, const RE::MagicItem *magic, const RE::
             continue;
         const char *given = entry.second->GetDisplayName();
         if (given && *given)
-            return {object->GetFormID(), given};
+            return {object->GetFormID(), GameText(given)};
         return {object->GetFormID(), NameOr(object, "")};
     }
     if (from)
@@ -106,7 +107,7 @@ std::string SourceName(RE::Actor *actor, const RE::ActiveEffect *ae)
     if (ae->spell->As<RE::EnchantmentItem>())
         source = WornSourceOf(actor, ae->spell, ae->source).name;
     if (source.empty() && ae->spell->GetName())
-        source = ae->spell->GetName();
+        source = GameText(ae->spell->GetName());
     return source;
 }
 
@@ -231,7 +232,7 @@ ft::Breakdown ArmorBreakdown(RE::Actor *actor)
         if (rating <= 0.0f)
             continue;
         const char *name = entry->GetDisplayName() ? entry->GetDisplayName() : armor->GetName();
-        parts.push_back({name ? name : "?", {}, rating});
+        parts.push_back({name ? GameText(name) : "?", {}, rating});
     }
     // Named for the effect as well as its source: the source of a Fortify
     // Armor enchantment is the piece, which is already a line above, and
@@ -530,7 +531,7 @@ std::string ValueName(RE::ActorValue value)
     if (!info)
         return "?";
     if (info->GetFullName() && *info->GetFullName())
-        return info->GetFullName();
+        return GameText(info->GetFullName());
     std::string words;
     for (const char *c = info->enumName ? info->enumName : ""; *c; ++c)
     {

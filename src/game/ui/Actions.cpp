@@ -5,6 +5,7 @@
 #include "game/ui/Widgets.h"
 
 #include "core/Effects.h"
+#include "core/GameText.h"
 #include "core/I18n.h"
 #include "core/Routes.h"
 #include "core/Vocabulary.h"
@@ -905,7 +906,7 @@ std::string FormName(std::uint32_t form)
 {
     const auto *record = form != 0 ? RE::TESForm::LookupByID(form) : nullptr;
     const char *name = record ? record->GetName() : nullptr;
-    return name && *name ? name : "";
+    return name && *name ? GameText(name) : "";
 }
 
 bool ConditionAvailable(const ft::Rule &rule, const FollowerView &view)
