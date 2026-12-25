@@ -392,7 +392,7 @@ ActionResult PointAt(RE::Actor *actor, std::uint32_t target)
     const RE::ActorHandle handle = enemy->GetHandle();
     controller->previousTargetHandle = controller->targetHandle;
     controller->targetHandle = handle;
-    controller->cachedTarget = RE::NiPointer<RE::Actor>(enemy);
+    controller->GetRuntimeData().cachedTarget = RE::NiPointer<RE::Actor>(enemy);
     runtime.currentCombatTarget = handle;
     return ActionResult::Performed;
 }
